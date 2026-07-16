@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mart Minas – Gestão de Lojas</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root {
+    --green:#1a7a2e;--green-dark:#145e22;--green-light:#e8f5e9;
+    --red:#c0392b;--white:#fff;--gray:#f4f6f8;--border:#dde3ea;
+    --text:#1e2a38;--sub:#5a6a7e;--shadow:0 2px 12px rgba(0,0,0,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Arial,sans-serif;}
+  body{background:var(--gray);color:var(--text);}
+
+  /* ── HEADER ── */
+  header{position:fixed;top:0;left:0;right:0;z-index:1000;background:var(--green);
+    box-shadow:0 2px 8px rgba(0,0,0,.25);height:62px;
+    display:flex;align-items:center;padding:0 20px;justify-content:space-between;}
+  .hd-left{display:flex;align-items:center;gap:14px;text-decoration:none;}
+  .logo-box{background:#fff;border-radius:8px;padding:4px 10px;display:flex;align-items:center;}
+  .logo-box img{height:36px;object-fit:contain;}
+  .hd-title{color:#fff;font-size:1.15rem;font-weight:700;letter-spacing:.3px;}
+  .hd-right{display:flex;align-items:center;gap:12px;}
+  .hd-user{color:#d4f5dc;font-size:.85rem;}
+  .btn-logout{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.35);
+    border-radius:6px;padding:5px 14px;cursor:pointer;font-size:.82rem;transition:.2s;}
+  .btn-logout:hover{background:rgba(255,255,255,.28);}
+
+  /* ── LOGIN OVERLAY ── */
+  #login-overlay{position:fixed;inset:0;z-index:2000;background:linear-gradient(135deg,var(--green-dark),var(--green));
+    display:none;align-items:center;justify-content:center;}
+  #login-overlay.visible{display:flex;}
+  .login-card{background:#fff;border-radius:16px;padding:44px 40px;width:360px;
+    box-shadow:0 8px 40px rgba(0,0,0,.22);text-align:center;}
+  .login-logo{background:var(--green);border-radius:12px;padding:12px 24px;display:inline-block;margin-bottom:24px;}
+  .login-logo img{height:48px;object-fit:contain;}
+  .login-card h2{color:var(--green-dark);margin-bottom:6px;font-size:1.25rem;}
+  .login-card p{color:var(--sub);font-size:.85rem;margin-bottom:24px;}
+  .form-group{text-align:left;margin-bottom:16px;}
+  .form-group label{display:block;font-size:.8rem;font-weight:600;color:var(--sub);margin-bottom:5px;}
+  .form-group input{width:100%;border:1.5px solid var(--border);border-radius:8px;
+    padding:10px 12px;font-size:.95rem;outline:none;transition:.2s;}
+  .form-group input:focus{border-color:var(--green);}
+  .btn-login{width:100%;background:var(--green);color:#fff;border:none;border-radius:8px;
+    padding:12px;font-size:1rem;font-weight:700;cursor:pointer;margin-top:4px;transition:.2s;}
+  .btn-login:hover{background:var(--green-dark);}
+  .login-err{color:var(--red);font-size:.82rem;margin-top:10px;display:none;}
+
+  /* ── LAYOUT ── */
+  .page{display:none;padding-top:62px;min-height:100vh;}
+  .page.active{display:block;}
+
+  /* ── NAV TABS ── */
+  .tabs{display:flex;gap:4px;padding:14px 20px 0;background:#fff;border-bottom:2px solid var(--border);}
+  .tab{padding:10px 20px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600;
+    font-size:.87rem;color:var(--sub);border:2px solid transparent;border-bottom:none;transition:.2s;}
+  .tab.active,.tab:hover{background:var(--green);color:#fff;}
+
+  /* ── MAP PAGE ── */
+  #page-map{
+    position:relative;
+    visibility:visible;
+    display:block!important;
+    padding-top:0!important;
+  }
+  #map{height:calc(100vh - 172px);width:100%;}
+  .map-filter{display:flex;gap:10px;padding:10px 16px;background:#fff;
+    border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+  .map-filter label{font-size:.8rem;font-weight:600;color:var(--sub);}
+  .map-filter select,.map-filter input{border:1.5px solid var(--border);border-radius:6px;
+    padding:6px 10px;font-size:.83rem;outline:none;}
+  .map-filter select:focus,.map-filter input:focus{border-color:var(--green);}
+
+  /* ── POPUP ── */
+  .popup-title{font-weight:700;font-size:1rem;color:var(--green-dark);border-bottom:2px solid var(--green-light);
+    padding-bottom:5px;margin-bottom:8px;}
+  .popup-row{display:flex;gap:6px;margin-bottom:4px;font-size:.82rem;}
+  .popup-lbl{font-weight:600;color:var(--sub);min-width:90px;}
+  .popup-val{color:var(--text);}
+  .popup-badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:.75rem;font-weight:600;}
+  .badge-green{background:#d4f5dc;color:var(--green-dark);}
+  .badge-blue{background:#dbeafe;color:#1e40af;}
+
+  /* ── LOJAS TABLE PAGE ── */
+  .page-inner{padding:20px;}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
+  .toolbar h2{font-size:1.1rem;color:var(--green-dark);}
+  .btn-primary{background:var(--green);color:#fff;border:none;border-radius:8px;
+    padding:9px 18px;font-size:.87rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;}
+  .btn-primary:hover{background:var(--green-dark);}
+  .search-box{border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;
+    font-size:.87rem;width:240px;outline:none;}
+  .search-box:focus{border-color:var(--green);}
+  .table-wrap{background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:auto;}
+  table{width:100%;border-collapse:collapse;font-size:.82rem;}
+  thead tr{background:var(--green);color:#fff;}
+  th{padding:10px 12px;text-align:left;font-weight:600;white-space:nowrap;}
+  td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top;}
+  tr:hover td{background:var(--green-light);}
+  .action-btn{border:none;background:none;cursor:pointer;padding:3px 6px;border-radius:5px;font-size:.8rem;}
+  .btn-edit{color:#1a56db;background:#dbeafe;}
+  .btn-del{color:var(--red);background:#fee2e2;}
+  .btn-edit:hover{background:#bfdbfe;}
+  .btn-del:hover{background:#fca5a5;}
+  .regional-badge{padding:2px 8px;border-radius:10px;font-size:.75rem;font-weight:700;
+    background:var(--green-light);color:var(--green-dark);}
+
+  /* ── MODAL ── */
+  .modal-bg{display:none;position:fixed;inset:0;z-index:1500;
+    background:rgba(0,0,0,.45);align-items:center;justify-content:center;}
+  .modal-bg.open{display:flex;}
+  .modal{background:#fff;border-radius:16px;padding:32px;width:640px;max-width:95vw;
+    max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.2);}
+  .modal h3{color:var(--green-dark);font-size:1.1rem;margin-bottom:20px;
+    border-bottom:2px solid var(--green-light);padding-bottom:10px;}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .form-grid .full{grid-column:1/-1;}
+  .modal label{font-size:.78rem;font-weight:600;color:var(--sub);display:block;margin-bottom:4px;}
+  .modal input,.modal select,.modal textarea{width:100%;border:1.5px solid var(--border);border-radius:8px;
+    padding:9px 11px;font-size:.9rem;outline:none;}
+  .modal input:focus,.modal select:focus,.modal textarea:focus{border-color:var(--green);}
+  .modal-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;}
+  .btn-cancel{background:#f1f3f5;color:var(--sub);border:none;border-radius:8px;
+    padding:9px 20px;font-weight:600;cursor:pointer;}
+  .btn-save{background:var(--green);color:#fff;border:none;border-radius:8px;
+    padding:9px 24px;font-weight:700;cursor:pointer;}
+
+  /* ── DASHBOARD ── */
+  .dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:20px;}
+  .kpi{background:#fff;border-radius:12px;padding:20px;box-shadow:var(--shadow);border-left:4px solid var(--green);}
+  .kpi-label{font-size:.78rem;color:var(--sub);font-weight:600;text-transform:uppercase;}
+  .kpi-val{font-size:2rem;font-weight:800;color:var(--green-dark);margin-top:4px;}
+  .kpi-sub{font-size:.75rem;color:var(--sub);margin-top:2px;}
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .chart-card{background:#fff;border-radius:12px;padding:20px;box-shadow:var(--shadow);}
+  .chart-card h4{color:var(--green-dark);font-size:.9rem;font-weight:700;margin-bottom:14px;}
+  .bar-chart{display:flex;flex-direction:column;gap:8px;}
+  .bar-row{display:flex;align-items:center;gap:10px;font-size:.78rem;}
+  .bar-label{width:90px;text-align:right;color:var(--sub);font-weight:600;flex-shrink:0;}
+  .bar-track{flex:1;background:#e8f5e9;border-radius:4px;height:18px;position:relative;}
+  .bar-fill{background:var(--green);border-radius:4px;height:100%;transition:width .6s;}
+  .bar-num{width:30px;font-weight:700;color:var(--green-dark);}
+  .pie-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .pie-item{display:flex;align-items:center;gap:5px;font-size:.75rem;}
+  .pie-dot{width:10px;height:10px;border-radius:50%;}
+
+  /* ── RETROFIT TABLE ── */
+  .retro-badge{padding:2px 9px;border-radius:10px;font-size:.74rem;font-weight:700;}
+  .rb-done{background:#d4f5dc;color:var(--green-dark);}
+  .rb-soon{background:#fef3c7;color:#92400e;}
+  .rb-future{background:#dbeafe;color:#1e40af;}
+
+  @media(max-width:600px){
+    .form-grid{grid-template-columns:1fr;}
+    .charts-grid{grid-template-columns:1fr;}
+    .tabs{padding:10px 8px 0;gap:2px;}
+    .tab{padding:8px 12px;font-size:.78rem;}
+    .hd-title{display:none;}
+  }
+
+  /* State border tooltips */
+  .state-tooltip{
+    background:rgba(255,255,255,.92);border:1px solid #ccc;border-radius:6px;
+    font-size:.78rem;font-weight:700;color:#1e2a38;padding:3px 8px;box-shadow:0 2px 6px rgba(0,0,0,.15);
+  }
+  .leaflet-tooltip.state-tooltip::before{display:none;}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-overlay">
+  <div class="login-card">
+    <div class="login-logo" style="background:var(--green);border-radius:12px;padding:12px 24px;display:inline-block;margin-bottom:24px;"><img src="https://d2q79iu7y748jz.cloudfront.net/s/_squarelogo/64x64/bd9547b8502bde2547fb1098ddff2b8d" alt="Mart Minas" style="height:56px;width:56px;object-fit:contain;border-radius:8px;"></div>
+    <h2>Gestão de Lojas</h2>
+    <p>Faça login para continuar</p>
+    <div class="form-group">
+      <label>Usuário</label>
+      <input id="li-user" type="text" placeholder="Login" value=""/>
+    </div>
+    <div class="form-group">
+      <label>Senha</label>
+      <input id="li-pass" type="password" placeholder="••••••••" value=""/>
+    </div>
+    <button class="btn-login" onclick="doLogin()">Entrar</button>
+    <button class="btn-cancel" onclick="hideLoginOverlay()" style="width:100%;margin-top:8px;background:#f1f3f5;color:var(--sub);border:none;border-radius:8px;padding:10px;font-weight:600;cursor:pointer;">Continuar como visitante</button>
+    <div class="login-err" id="login-err">Usuário ou senha inválidos.</div>
+    <p style="font-size:.74rem;color:#aaa;margin-top:16px;">Acesso somente para colaboradores autorizados</p>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <a class="hd-left" href="#" onclick="showTab('map')">
+    <div class="logo-box"><img src="https://d2q79iu7y748jz.cloudfront.net/s/_squarelogo/64x64/bd9547b8502bde2547fb1098ddff2b8d" alt="Mart Minas" style="height:40px;width:40px;object-fit:contain;border-radius:4px;"></div>
+    <span class="hd-title">Gestão de Lojas</span>
+  </a>
+  <div class="hd-right">
+    <span class="hd-user" id="hd-user-label"></span>
+    <button class="btn-logout" id="hd-login-btn" onclick="showLoginOverlay()" style="display:none;">🔑 Entrar</button>
+    <button class="btn-logout" id="hd-logout-btn" onclick="doLogout()" style="display:none;">Sair</button>
+  </div>
+</header>
+
+<!-- TABS -->
+<div style="padding-top:62px;">
+  <div class="tabs" id="main-tabs" style="display:none;">
+    <div class="tab active" onclick="showTab('map')">🗺️ Mapa</div>
+    <div class="tab" onclick="showTab('lojas')">🏪 Lojas</div>
+    <div class="tab" onclick="showTab('dash')">📊 Dashboard</div>
+    <div class="tab" onclick="showTab('retrofit')">🔧 Retrofit</div>
+    <div class="tab" onclick="showTab('expansao')">🆕 Expansão</div>
+    <div class="tab" onclick="showTab('tecnicos')">🛠️ Técnicos</div>
+    <div class="tab" onclick="showTab('climatizacao')">🌬️ Climatização</div>
+    <div class="tab" onclick="showTab('refrigeracao')">🧊 Refrigeração</div>
+  </div>
+</div>
+
+<!-- MAP PAGE -->
+<div id="page-map" class="page active" style="padding-top:0;display:block;">
+  <div class="map-filter">
+    <label>Regional:</label>
+    <select id="f-regional" onchange="filterMap()">
+      <option value="">Todas</option>
+      <option>Regional 1</option><option>Regional 2</option><option>Regional 3</option>
+      <option>Regional 4</option><option>Regional 5</option><option>Regional 6</option>
+      <option>Regional 7</option><option>Regional 8</option><option>Regional 9</option>
+    </select>
+    <label>Buscar:</label>
+    <input id="f-search" type="text" placeholder="Nome ou nº da loja..." oninput="filterMap()" style="width:200px;">
+    <span id="map-count" style="font-size:.8rem;color:var(--sub);margin-left:6px;"></span>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+      <span style="font-size:.8rem;font-weight:600;color:var(--sub);">Tema:</span>
+      <button id="btn-theme-light" onclick="setMapTheme('light')"
+        style="padding:5px 14px;border-radius:6px;border:2px solid var(--green);background:var(--green);color:#fff;font-size:.8rem;font-weight:700;cursor:pointer;">
+        ☀️ Claro
+      </button>
+      <button id="btn-theme-dark" onclick="setMapTheme('dark')"
+        style="padding:5px 14px;border-radius:6px;border:2px solid var(--border);background:#f1f3f5;color:var(--sub);font-size:.8rem;font-weight:700;cursor:pointer;">
+        🌙 Escuro
+      </button>
+    </div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<!-- LOJAS PAGE -->
+<div id="page-lojas" class="page" style="padding-top:0;">
+  <div class="page-inner">
+    <div class="toolbar">
+      <h2>🏪 Cadastro de Lojas</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <input class="search-box" id="tbl-search" placeholder="Buscar loja..." oninput="renderTable()">
+        <button class="btn-primary" onclick="requireLogin(()=>openModal(null))">➕ Nova Loja</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Nº</th><th>Nome</th><th>Regional</th><th>Gerente</th><th>Contato</th>
+          <th>Cidade</th><th>CNPJ</th><th>Caminhão</th><th>Instalação</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="lojas-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD PAGE -->
+<div id="page-dash" class="page" style="padding-top:0;">
+  <div class="page-inner">
+    <h2 style="margin-bottom:16px;color:var(--green-dark);">📊 Dashboard Executivo</h2>
+    <div class="dash-grid" id="kpi-grid"></div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h4>Lojas por Regional</h4>
+        <div class="bar-chart" id="bar-regional"></div>
+      </div>
+      <div class="chart-card">
+        <h4>Lojas por Concessionária</h4>
+        <div class="bar-chart" id="bar-conc"></div>
+      </div>
+      <div class="chart-card" style="grid-column:1/-1;">
+        <h4>Distribuição de Lojas – Caminhão da Casa</h4>
+        <div class="bar-chart" id="bar-cam"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RETROFIT PAGE -->
+<div id="page-retrofit" class="page" style="padding-top:0;">
+  <div class="page-inner">
+    <div class="toolbar">
+      <h2>🔧 Programação de Retrofit</h2>
+      <button class="btn-primary" onclick="requireLogin(()=>openRetrofitModal(null))">➕ Adicionar</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Loja</th><th>Montagem</th><th>RM Mercearia</th><th>RM Perecíveis</th>
+          <th>Entrega Loja</th><th>Inauguração</th><th>Resp. Técnico</th><th>Resp. Montagem</th><th>Status</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="retrofit-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- EXPANSAO PAGE -->
+<div id="page-expansao" class="page" style="padding-top:0;">
+  <div class="page-inner">
+    <div class="toolbar">
+      <h2>🆕 Previsão de Novas Lojas</h2>
+      <button class="btn-primary" onclick="requireLogin(()=>openExpansaoModal(null))">➕ Adicionar</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Loja</th><th>Nome</th><th>CNPJ</th><th>Envio Projeto</th>
+          <th>Revisão/Correções</th><th>Compra</th><th>Início Execução</th><th>Entrega</th><th>Status</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="expansao-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TECNICOS PAGE -->
+<div id="page-tecnicos" class="page" style="padding-top:0;">
+  <div class="page-inner">
+    <div class="toolbar">
+      <h2>🛠️ Técnicos de Manutenção Fixo de Loja</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <select id="tec-filter-tipo" onchange="renderTecnicos()" style="border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;font-size:.87rem;outline:none;">
+          <option value="">Todos os tipos</option>
+          <option value="TECNICO">Técnico de Manutenção</option>
+          <option value="PRESTADOR">Prestador de Serviço</option>
+          <option value="OUTRO">Outro</option>
+        </select>
+        <input class="search-box" id="tec-search" placeholder="Buscar nome ou loja..." oninput="renderTecnicos()">
+        <button class="btn-primary" onclick="requireLogin(()=>openTecModal(null))">➕ Adicionar</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Nome</th><th>Função / Tipo</th><th>Loja</th><th>Contato</th><th>Observação</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="tecnicos-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- CLIMATIZAÇÃO / REFRIGERAÇÃO PAGE -->
+<!-- CLIMATIZAÇÃO PAGE -->
+<div id="page-climatizacao" class="page" style="padding-top:0;">
+  <div class="page-inner">
+    <div class="toolbar">
+      <h2>🌬️ Prestadores de Climatização</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <input class="search-box" id="clima-search" placeholder="Buscar loja ou empresa..." oninput="renderClimatizacao()">
+        <button class="btn-primary" onclick="requireLogin(()=>openClimaModal(null,'CLIMATIZACAO'))">➕ Adicionar</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Loja</th><th>Empresa Responsável</th><th>Contato</th><th>Observação</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="climatizacao-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- REFRIGERAÇÃO PAGE -->
+<div id="page-refrigeracao" class="page" style="padding-top:0;">
+  <div class="page-inner">
+    <div class="toolbar">
+      <h2>🧊 Prestadores de Refrigeração</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <input class="search-box" id="refrig-search" placeholder="Buscar loja ou empresa..." oninput="renderRefrigeracao()">
+        <button class="btn-primary" onclick="requireLogin(()=>openClimaModal(null,'REFRIGERACAO'))">➕ Adicionar</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Loja</th><th>Empresa Responsável</th><th>Contato</th><th>Observação</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="refrigeracao-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL RETROFIT -->
+<div class="modal-bg" id="retrofit-modal-bg">
+  <div class="modal">
+    <h3 id="retrofit-modal-title">Adicionar Retrofit</h3>
+    <div class="form-grid">
+      <div class="full"><label>Loja*</label><input id="rf-loja" placeholder="ex: 285 - Betim (Laranjeiras)"></div>
+      <div><label>Montagem</label><input id="rf-montagem" placeholder="ex: 02/fev"></div>
+      <div><label>RM Mercearia</label><input id="rf-rm-merc" placeholder="ex: 03/fev"></div>
+      <div><label>RM Perecíveis</label><input id="rf-rm-perec" placeholder="ex: 12/fev"></div>
+      <div><label>Entrega da Loja</label><input id="rf-entrega" placeholder="ex: 22/fev"></div>
+      <div><label>Inauguração*</label><input id="rf-inauguracao" placeholder="ex: 24/fev/2026"></div>
+      <div><label>Resp. Técnico</label><input id="rf-resp-tec" placeholder="Nome: (31) 99999-9999"></div>
+      <div><label>Resp. Montagem</label><input id="rf-resp-mont" placeholder="Nome: (34) 99999-9999"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeRetrofitModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveRetrofit()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EXPANSÃO -->
+<div class="modal-bg" id="expansao-modal-bg">
+  <div class="modal">
+    <h3 id="expansao-modal-title">Adicionar Nova Loja</h3>
+    <div class="form-grid">
+      <div><label>Nº Loja*</label><input id="ex-loja" placeholder="ex: 202"></div>
+      <div><label>Nome*</label><input id="ex-nome" placeholder="ex: RIACHO"></div>
+      <div class="full"><label>CNPJ</label><input id="ex-cnpj" placeholder="04.737.552/0002-19"></div>
+      <div><label>Envio Projeto</label><input id="ex-envio" placeholder="dd/mm/aaaa"></div>
+      <div><label>Revisão/Correções</label><input id="ex-revisao" placeholder="dd/mm/aaaa"></div>
+      <div><label>Compra</label><input id="ex-compra" placeholder="dd/mm/aaaa"></div>
+      <div><label>Início Execução</label><input id="ex-inicio" placeholder="dd/mm/aaaa"></div>
+      <div><label>Entrega*</label><input id="ex-entrega" placeholder="dd/mm/aaaa"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeExpansaoModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveExpansao()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CLIMATIZAÇÃO -->
+<div class="modal-bg" id="clima-modal-bg">
+  <div class="modal">
+    <h3 id="clima-modal-title">Adicionar Prestador</h3>
+    <div class="form-grid">
+      <div><label>Loja (nº)*</label><input id="cl-loja" placeholder="ex: 202"></div>
+      <div><label>Tipo de Serviço*</label>
+        <select id="cl-tipo">
+          <option value="CLIMATIZACAO">Climatização</option>
+          <option value="REFRIGERACAO">Refrigeração</option>
+        </select>
+      </div>
+      <div class="full"><label>Empresa Responsável*</label><input id="cl-empresa" placeholder="ex: MA &R"></div>
+      <div><label>Contato</label><input id="cl-contato" placeholder="(31) 99999-9999"></div>
+      <div><label>E-mail</label><input id="cl-email" placeholder="contato@empresa.com"></div>
+      <div class="full"><label>Observação</label><input id="cl-obs" placeholder="Informações adicionais"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeClimaModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveClima()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TÉCNICOS / PRESTADORES -->
+<div class="modal-bg" id="tec-modal-bg">
+  <div class="modal">
+    <h3 id="tec-modal-title">Adicionar Técnico / Prestador</h3>
+    <div class="form-grid">
+      <div class="full"><label>Nome Completo*</label><input id="tf-nome" placeholder="Nome do técnico ou prestador"></div>
+      <div><label>Tipo*</label>
+        <select id="tf-tipo">
+          <option value="TECNICO">Técnico de Manutenção</option>
+          <option value="PRESTADOR">Prestador de Serviço</option>
+          <option value="OUTRO">Outro</option>
+        </select>
+      </div>
+      <div><label>Loja (nº)</label><input id="tf-loja" placeholder="ex: 203"></div>
+      <div><label>Descrição da Função</label><input id="tf-funcao" placeholder="ex: TECNICO DE MANUTENCAO"></div>
+      <div><label>Seção / Área</label><input id="tf-secao" placeholder="ex: 203 - MANUTENCAO"></div>
+      <div><label>Contato</label><input id="tf-contato" placeholder="(31) 99999-9999"></div>
+      <div><label>E-mail</label><input id="tf-email" placeholder="email@exemplo.com"></div>
+      <div><label>Empresa (Prestador)</label><input id="tf-empresa" placeholder="Nome da empresa (se prestador)"></div>
+      <div class="full"><label>Observação</label><input id="tf-obs" placeholder="Informações adicionais"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeTecModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveTecnico()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <h3 id="modal-title">Nova Loja</h3>
+    <div class="form-grid">
+      <div><label>Nº Loja*</label><input id="f-num" type="number" placeholder="201"></div>
+      <div><label>Regional*</label>
+        <select id="f-reg">
+          <option value="1">Regional 1</option><option value="2">Regional 2</option>
+          <option value="3">Regional 3</option><option value="4">Regional 4</option>
+          <option value="5">Regional 5</option><option value="6">Regional 6</option>
+          <option value="7">Regional 7</option><option value="8">Regional 8</option>
+          <option value="9">Regional 9</option>
+        </select></div>
+      <div class="full"><label>Nome da Loja*</label><input id="f-nome" placeholder="201 - DIVINÓPOLIS I"></div>
+      <div><label>CNPJ</label><input id="f-cnpj" placeholder="04.737.552/0001-38"></div>
+      <div><label>Contato</label><input id="f-contato" placeholder="(31) 99801-6185"></div>
+      <div class="full"><label>Endereço</label><input id="f-end" placeholder="Av. Exemplo, 123"></div>
+      <div><label>Bairro</label><input id="f-bairro" placeholder="Centro"></div>
+      <div><label>Cidade</label><input id="f-cidade" placeholder="Belo Horizonte"></div>
+      <div><label>Gerente</label><input id="f-gerente" placeholder="Nome do Gerente"></div>
+      <div><label>Tel. Gerente</label><input id="f-tel-ger" placeholder="(31) 99999-9999"></div>
+      <div><label>Supervisor Regional</label><input id="f-supervisor" placeholder="Nome"></div>
+      <div><label>Gerente Regional</label><input id="f-ger-reg" placeholder="Nome"></div>
+      <div><label>Caminhão (dias)</label><input id="f-cam" placeholder="Seg, Qua, Sex"></div>
+      <div><label>Instalação Elétrica</label><input id="f-inst" placeholder="3013032922"></div>
+      <div><label>Latitude</label><input id="f-lat" type="number" step="any" placeholder="-19.92"></div>
+      <div><label>Longitude</label><input id="f-lng" type="number" step="any" placeholder="-43.93"></div>
+      <div><label>Concessionária</label><input id="f-conc" placeholder="CEMIG"></div>
+      <div><label>Controle de Pragas</label><input id="f-pragas" placeholder="QLIMPO"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveStore()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════
+const CREDS = {user:'LojasMM', pass:'Martminas123!'};
+let loggedIn = false;
+
+function showLoginOverlay(){
+  document.getElementById('login-overlay').classList.add('visible');
+  document.getElementById('li-user').focus();
+}
+function hideLoginOverlay(){
+  document.getElementById('login-overlay').classList.remove('visible');
+  document.getElementById('login-err').style.display='none';
+}
+
+function doLogin(){
+  const u=document.getElementById('li-user').value.trim();
+  const p=document.getElementById('li-pass').value.trim();
+  if(u===CREDS.user && p===CREDS.pass){
+    loggedIn=true;
+    hideLoginOverlay();
+    document.getElementById('hd-user-label').textContent='👤 '+u;
+    document.getElementById('hd-login-btn').style.display='none';
+    document.getElementById('hd-logout-btn').style.display='inline-block';
+    renderTable();
+  } else {
+    document.getElementById('login-err').style.display='block';
+  }
+}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('login-overlay').classList.contains('visible'))doLogin();});
+
+function doLogout(){
+  loggedIn=false;
+  document.getElementById('hd-user-label').textContent='';
+  document.getElementById('hd-login-btn').style.display='inline-block';
+  document.getElementById('hd-logout-btn').style.display='none';
+  renderTable();
+}
+
+// Guard: only allow edit actions when logged in
+function requireLogin(action){
+  if(loggedIn){ action(); return; }
+  showLoginOverlay();
+}
+
+// ═══════════════════════════════════════════
+//  DATA – Coordenadas precisas por loja (lat, lng)
+//  Fonte: endereços reais verificados por cidade/bairro
+// ═══════════════════════════════════════════
+const STORE_COORDS = {
+  // ── Regional 1 – Grande BH / Contagem / Nova Lima ──
+  202: [-19.9105, -44.0648],  // Riacho das Pedras, Contagem
+  211: [-19.8933, -44.0820],  // São Joaquim, Contagem
+  235: [-19.9488, -44.0701],  // Cidade Industrial, Contagem (Av David Sarnoff)
+  251: [-19.9480, -43.9652],  // Serrano, BH (Av Heraclito Mourão de Miranda)
+  252: [-19.9893, -43.8474],  // Nova Lima (Rod José Francisco da Silva)
+  273: [-19.9967, -43.9709],  // Barreiro, BH (Av Afonso Vaz de Melo)
+  276: [-20.0219, -44.0597],  // Ibirité
+  277: [-19.8917, -43.8086],  // Ana Lúcia, Sabará (Av José Cândido da Silveira)
+  278: [-19.7669, -44.1025],  // Porto Seguro, Ribeirão das Neves
+  283: [-19.9350, -43.9786],  // Nova Suíssa, BH (Av Silva Lobo)
+
+  // ── Regional 2 – Vale do Aço / Leste ──
+  205: [-18.8580, -41.9700],  // Santa Rita, Gov. Valadares (Av JK)
+  217: [-19.3667, -42.5650],  // Parque Veneza, Santana do Paraíso
+  233: [-17.8620, -41.5120],  // Castro Pires, Teófilo Otoni
+  239: [-19.6242, -43.2330],  // Gabiroba, Itabira
+  244: [-19.8140, -43.1702],  // Nova Aclimatação, João Monlevade
+  256: [-19.7930, -42.1430],  // Zacarias, Caratinga
+  281: [-19.8842, -43.6658],  // Centro, Caeté
+
+  // ── Regional 3 – Triângulo Mineiro ──
+  207: [-19.7502, -47.9260],  // Santa Maria, Uberaba (Av Santos Dumont)
+  210: [-18.9102, -48.2558],  // Segismundo Pereira, Uberlândia (R Cleone Cairo Gomes)
+  214: [-18.9748, -49.4712],  // Gerson Baduy II, Ituiutaba (Av Minas Gerais)
+  218: [-18.4388, -49.1864],  // Araporã (Av Santa Bárbara)
+  221: [-18.6563, -48.1921],  // Sibipiruna, Araguari (Av Teodoreto Veloso de Carvalho)
+  222: [-18.9178, -48.2931],  // Jardim Patrícia, Uberlândia (R Diamante)
+  223: [-19.7641, -47.9532],  // Parque Laranjeiras, Uberaba (Av Márcia Helena Moreira Silva)
+  238: [-18.8897, -48.2414],  // Jardim Botânico, Uberlândia (Av Vereador Carlito Cordeiro)
+  246: [-18.9320, -48.2680],  // Nsa Sra das Graças, Uberlândia (Av Balaiadas)
+  265: [-19.7800, -47.9630],  // Olinda, Uberaba (R Maria Bárbara de Souza)
+
+  // ── Regional 4 – Alto Paranaíba / Noroeste ──
+  213: [-18.5854, -46.5092],  // Jardim Andrades, Patos de Minas (Av Fátima Porto)
+  224: [-17.2278, -46.8740],  // Amoreiras II, Paracatu (Av Brasília)
+  225: [-18.9523, -46.9883],  // Industrial, Patrocínio (Av Faria Pereira)
+  228: [-19.5970, -46.9553],  // Orozino Teixeira, Araxá (R Ten Cel Hermenegildo)
+  240: [-16.3580, -46.9140],  // Capim Branco II, Unaí (R Arlindo Gomes Branquinho)
+  245: [-18.5690, -46.5350],  // Bela Vista, Patos de Minas (Av Marabá)
+  249: [-18.7272, -47.5011],  // Monte Carmelo (Av das Palmeiras)
+  254: [-17.7355, -46.1680],  // Divinópolis bairro, João Pinheiro (Av Mário José Silveira)
+  272: [-17.3468, -44.9352],  // Cícero Passos, Pirapora (R Montes Claros)
+
+  // ── Regional 5 – Sul de Minas ──
+  215: [-21.4294, -45.9568],  // Loteamento Trevo, Alfenas (Av Mario Barbosa Vieira)
+  216: [-22.2418, -45.9180],  // Fátima I, Pouso Alegre (BR 459 Km 103)
+  227: [-21.7008, -45.2565],  // Cidade Jardim, Três Corações (Av Dep. Renato Azeredo)
+  229: [-21.2414, -44.9980],  // Jardim Floresta, Lavras (R Paulo Camilo de Figueiredo)
+  236: [-21.5570, -45.4285],  // Santa Maria, Varginha (Av Dr. Mário Frota)
+  242: [-21.7855, -46.5612],  // Jardim Paraíso, Poços de Caldas (Av Alcoa)
+  248: [-20.8970, -45.2760],  // Jardim América, Campo Belo (Av São João)
+  258: [-21.3710, -45.5095],  // Esperança, Três Pontas (Av Pref. Nilson Vilela)
+  264: [-22.8620, -46.3150],  // Tenentes, Extrema (Av Nicolau Cesarino)
+
+  // ── Regional 6 – Zona da Mata / Campo das Vertentes ──
+  206: [-21.7600, -43.3630],  // Industrial, Juiz de Fora (Av JK 51)
+  220: [-21.1210, -42.9428],  // Eixo Rodoviário, Ubá (Rodovia MGT 265)
+  230: [-21.2292, -43.7730],  // Santo Antônio, Barbacena (R Demétrio Ribeiro)
+  234: [-20.6608, -43.7910],  // Cárijós, Conselheiro Lafaiete (BR 040 km 627)
+  241: [-21.1256, -44.2718],  // Colônia do Marçal, São João del Rei (Av 31 de Março)
+  253: [-21.7390, -43.3960],  // Teixeiras, Juiz de Fora II (Av Deusdedith Salgado)
+  255: [-21.5330, -42.6388],  // Maria Guimarães França, Leopoldina (R Carmita Monteiro)
+  257: [-20.4998, -43.8620],  // Jardim Vila Andreza, Congonhas (Av Sardenha)
+
+  // ── Regional 7 – Norte BH / Colar Metropolitano ──
+  204: [-19.7680, -43.8564],  // Dist. Industrial, Santa Luzia (Av das Indústrias)
+  261: [-19.6920, -43.9090],  // Nova Granja, Vespasiano (Av Manoel B. Fagundes)
+  263: [-19.8238, -43.9082],  // Jaqueline, BH (R José Carcheno – Linha Verde)
+  279: [-19.6302, -43.9025],  // Brant, Lagoa Santa (Av Pref. João Daher)
+  280: [-19.6102, -44.0430],  // Novo Campinho, Pedro Leopoldo (R Fernando Gonçalves)
+  286: [-19.8498, -43.9142],  // Jardim Guanabara, BH (Av Cristiano Machado)
+  288: [-19.7580, -43.8480],  // Nsa Sra das Graças, Santa Luzia II (centro) (R José Tofani Jr)
+  289: [-19.7780, -43.8580],  // São Benedito, Santa Luzia (Av Brasília)
+
+  // ── Regional 8 – Norte de Minas / Sete Lagoas ──
+  209: [-19.4730, -44.2385],  // Santo Antônio, Sete Lagoas (R Afonso Carlos Capanema)
+  219: [-16.7350, -43.8778],  // Major Prates, Montes Claros (Av Francisco Caetani)
+  250: [-15.8080, -43.3142],  // Esplanada, Janaúba (Av Brasil)
+  259: [-16.7480, -43.8610],  // Independência, Montes Claros II (Av Independência)
+  260: [-16.7560, -43.8690],  // Dist. Industrial, Montes Claros III (Av Comendador Loureiro Ramos)
+  267: [-18.7610, -44.4260],  // Bela Vista, Curvelo (Av Dr. Dalton Canabrava)
+  274: [-15.4931, -44.3684],  // São Miguel, Januária (Av Marechal Deodoro)
+  284: [-19.4900, -44.2180],  // Dist. Industrial, Sete Lagoas II (Av Pref Albert Moura)
+
+  // ── Regional 9 – Oeste / Grande BH Oeste ──
+  201: [-20.1458, -44.8785],  // São Judas Tadeu, Divinópolis (Av Autorama 1313)
+  226: [-19.8590, -44.6080],  // Mart Minas, Pará de Minas (Av Pres. Vargas)
+  231: [-20.7280, -46.5930],  // São Francisco, Passos (Av Arlindo Figueiredo)
+  232: [-20.0762, -44.5710],  // Vila Tavares, Itaúna (R Jacinto Ferreira)
+  237: [-20.1520, -44.8920],  // Rancho Alegre, Divinópolis II (R Rio de Janeiro)
+  247: [-19.7297, -45.2505],  // Novo São José, Bom Despacho (Av Dr. Roberto Queiroz)
+  262: [-19.9648, -44.2008],  // Ingá Alto, Betim I (Av Edméia Lazzarotti 3152)
+  271: [-19.9760, -44.2230],  // Duque de Caxias, Betim II (Via Expressa 13600)
+  285: [-19.9520, -44.2480],  // Laranjeiras, Betim (Av Juiz Marco Túlio Isaac)
+  287: [-19.9820, -44.2140],  // Senhora das Graças, Betim (Av Edméia Lazzarotti 4455)
+};
+
+function getCoords(loja){
+  // Use precise per-store coord if available
+  if(STORE_COORDS[loja.num]) return STORE_COORDS[loja.num];
+  // Use manually set lat/lng from CRUD
+  if(loja.lat && loja.lng) return [loja.lat, loja.lng];
+  // Final fallback: MG center
+  return [-18.5122, -44.5550];
+}
+
+const REGIONAL_COLORS = {
+  '1':'#1a7a2e','2':'#2563eb','3':'#7c3aed','4':'#d97706',
+  '5':'#dc2626','6':'#0891b2','7':'#65a30d','8':'#be185d','9':'#6b7280'
+};
+
+// TRUCK SCHEDULE
+const TRUCK_SEG_QUA_SEX = [204,205,209,210,211,213,214,217,218,219,221,222,224,225,233,238,239,240,244,245,246,249,250,251,254,256,259,260,261,263,267,272];
+const TRUCK_TER_QUI_SAB = [201,202,206,207,215,216,220,223,226,227,228,229,230,231,232,234,235,236,237,241,242,247,248,252,253,255,257,258,262,264,265,271];
+
+function getTruck(num){
+  if(TRUCK_SEG_QUA_SEX.includes(num)) return 'Seg · Qua · Sex';
+  if(TRUCK_TER_QUI_SAB.includes(num)) return 'Ter · Qui · Sáb';
+  return '-';
+}
+
+// MANAGERS MAP
+const MANAGERS = {
+  202:'RONALDO ALVES',211:'ELIAS LEITE',235:'CIR BRASILEIRO',251:'SERGIO ANTONIO',
+  252:'ANDRÉ RODRIGUES',273:'CLÉCIO JUNIO',276:'A DEFINIR',277:'GILBERTO JOSÉ',
+  278:'ALEXANDRE MORENO',283:'A DEFINIR',205:'ANTONIO TRIGO',217:'SEBASTIÃO SILVA',
+  233:'ADELIO VITOR',239:'WELINGTON ROCHA',244:'ANDRÉIA SOUZA',256:'DELVAM PEREIRA',
+  281:'IGOR MENDES',207:'GERALDO SILVA',210:'GILLIARD SANTOS',214:'MARCOS VINICIUS',
+  218:'FRANCISCO FILHO',221:'JANDILENE',222:'LUCIANA GONÇALVES',223:'CRISTIANO LIRA',
+  238:'VALTER FILIPE',246:'RONILDO LUIZ',265:'BRUNO BARBOSA',213:'JORGE MOURAO',
+  224:'THIAGO DOMINGOS',225:'LUCIO FLAVIO',228:'WESLEY REY',240:'JOELCIO DA SILVA',
+  245:'FERNANDO LUIZ',249:'ÁLVARO EZEQUIEL',254:'ANDRÉ MELO',272:'SANDRO SILVA',
+  215:'EMERSON CANDIDO',216:'GETULIO NILTON',227:'NAILTON FONSECA',229:'MARCIO LEOCADIO',
+  236:'ANDRÉ LUIZ',242:'RAIMUNDO REMES',248:'ANDRÉ LIMA',258:'MONICA CALIXTO',
+  264:'AGUILAR CRUZ',206:'LUIS CLAUDINO',220:'EBERTON MENDES',230:'GILSON MOREIRA',
+  234:'FILIPE COSTA',241:'ALEXANDRE QUEIROS',253:'JOSÉ WILSON',255:'BRUNO MENDES',
+  257:'BERNARDO COSTA',204:'CARLOS EDUARDO',261:'ALLAN PABLO',263:'DANIEL ALVES',
+  279:'WILLIAN FERREIRA',280:'FELIPE PIRES',209:'MILTON GOMES',219:'FERNANDO DA SILVA',
+  250:'JOÃO CARLOS',259:'EDUARDO MESQUITA',260:'PATRICIA MIRANDA',267:'JOSÉ MARCIO',
+  274:'JAIR CANDIDO',201:'HELINHO JOSÉ',226:'ELIDA GOMES',231:'ISRAEL NONATO',
+  232:'MARCOS NUNES',237:'EDUARDO ANTONIO',247:'ERLON CHELES',262:'CRISTIANO TEODORO',
+  271:'DANIEL MATOS'
+};
+
+const SUPERVISORS = {
+  '1':'HERNANE','2':'IGOR','3':'FERNANDO','4':'DIEGO','5':'CARLINHOS',
+  '6':'RODRIGO','7':'FABIO','8':'ANTONIO','9':'ELUIZ'
+};
+const GER_REGIONAL = {
+  '1':'GETULIO NILTON','2':'ELOÍSIO','3':'GERALDO MARRECO','4':'JOAQUIM',
+  '5':'ADELMO','6':'ELOÍSIO','7':'WANDERSON SILVA','8':'WANDERSON SILVA','9':'NEI'
+};
+
+const INSTALLATIONS = {
+  201:'3013032922',202:'3013032828',203:'3012047806',204:'3014757082',205:'3009022326',
+  206:'3010512999',207:'3013032734',209:'3011271732',210:'3011770768',211:'3013249413',
+  213:'3011977950',214:'3012131232',215:'3012053716',216:'3011726004',217:'3012027064',
+  218:'3012166102',219:'3012452084',220:'C9007900096',221:'3012675462',222:'3012698070',
+  223:'3012924837',224:'3008008124',225:'3013219208',226:'3013291486',227:'3013289638',
+  228:'3013415335',229:'3013419036',230:'3013737955',231:'3013586401',232:'3013585489',
+  233:'3013622875',234:'3013597673',235:'3013845244',236:'3013734889',237:'3014300921',
+  238:'3013853023',239:'3013793543',240:'3014109016',241:'3014026902',242:'10935614',
+  244:'3014153631',245:'3014240868',246:'3014240902',247:'3014319406',248:'3014306010',
+  249:'3014391625',250:'3014386063',251:'3009004282',252:'3014300951',253:'3014319432',
+  254:'3014510374',255:'C9007945782',256:'3014866474',257:'3014592188',258:'3014644184',
+  259:'3014605106',260:'3014581379',261:'3014757041',262:'3014240798',263:'3015226347',
+  264:'W9010122783',265:'3014581395',267:'3015028027',271:'3015207549',272:'3015563500',
+  277:'3011596919',278:'3011590704',279:'3012728245',280:'3013725003',281:'3013725003'
+};
+
+const PEST_CONTROL = {
+  201:'QLIMPO',202:'FORTEC',204:'QLIMPO',205:'QLIMPO',206:'FORTEC',207:'FORTEC',
+  209:'QLIMPO',210:'QLIMPO',211:'QLIMPO',213:'QLIMPO',214:'QLIMPO',215:'QLIMPO',
+  216:'QLIMPO',217:'QLIMPO',218:'QLIMPO',219:'QLIMPO',220:'QLIMPO',221:'QLIMPO',
+  222:'QLIMPO',223:'QLIMPO',224:'QLIMPO',225:'QLIMPO',226:'QLIMPO',227:'QLIMPO',
+  228:'QLIMPO',229:'QLIMPO',230:'QLIMPO',231:'QLIMPO',232:'QLIMPO',233:'QLIMPO',
+  234:'QLIMPO',235:'QLIMPO',236:'QLIMPO',237:'QLIMPO',238:'QLIMPO',239:'QLIMPO',
+  240:'QLIMPO',241:'QLIMPO',242:'QLIMPO',244:'QLIMPO',245:'QLIMPO',246:'QLIMPO',
+  247:'QLIMPO',248:'QLIMPO',249:'QLIMPO',250:'QLIMPO',251:'QLIMPO',252:'QLIMPO',
+  253:'QLIMPO',254:'QLIMPO',255:'QLIMPO',256:'QLIMPO',257:'QLIMPO',258:'QLIMPO',
+  259:'QLIMPO',260:'QLIMPO',261:'QLIMPO',262:'QLIMPO',263:'QLIMPO',264:'QLIMPO',
+  265:'QLIMPO',267:'QLIMPO',271:'QLIMPO',272:'QLIMPO',273:'QLIMPO',274:'QLIMPO',
+  277:'QLIMPO',278:'QLIMPO',279:'QLIMPO',280:'QLIMPO',281:'QLIMPO'
+};
+
+// ── MAIN STORE DATA ──
+let LOJAS = [
+  {num:201,nome:'201 - DIVINÓPOLIS I',regional:'9',cnpj:'04.737.552/0001-38',contato:'(31) 99801-6185',endereco:'KM 117,40, 1313',bairro:'São Judas Tadeu',cidade:'Divinópolis',concessionaria:'CEMIG'},
+  {num:202,nome:'202 - RIACHO',regional:'1',cnpj:'04.737.552/0002-19',contato:'(31) 99802-7285',endereco:'Av Cruzeiro do Sul, 77',bairro:'Riacho das Pedras',cidade:'Contagem',concessionaria:'CEMIG'},
+  {num:204,nome:'204 - SANTA LUZIA',regional:'7',cnpj:'04.737.552/0004-80',contato:'(31) 97159-3376',endereco:'Av das Indústrias, 2915',bairro:'Dist. Industrial',cidade:'Santa Luzia',concessionaria:'CEMIG'},
+  {num:205,nome:'205 - GOV. VALADARES',regional:'2',cnpj:'04.737.552/0005-61',contato:'(33) 99962-3994',endereco:'Av JK, 3519',bairro:'Santa Rita',cidade:'Governador Valadares',concessionaria:'CEMIG'},
+  {num:206,nome:'206 - JUIZ DE FORA',regional:'6',cnpj:'04.737.552/0006-42',contato:'(31) 99802-4285',endereco:'Av Presidente Juscelino Kubitscheck, 51',bairro:'Industrial',cidade:'Juiz de Fora',concessionaria:'CEMIG'},
+  {num:207,nome:'207 - UBERABA I',regional:'3',cnpj:'04.737.552/0007-23',contato:'(31) 99801-9385',endereco:'Av Santos Dumont, 1555',bairro:'Santa Maria',cidade:'Uberaba',concessionaria:'CEMIG'},
+  {num:209,nome:'209 - SETE LAGOAS',regional:'8',cnpj:'04.737.552/0009-95',contato:'(31) 99618-0112',endereco:'Rua Afonso Carlos Capanema, 501',bairro:'Santo Antônio',cidade:'Sete Lagoas',concessionaria:'CEMIG'},
+  {num:210,nome:'210 - UBERLÂNDIA I',regional:'3',cnpj:'04.737.552/0010-29',contato:'(31) 97183-3950',endereco:'Rua Cleone Cairo Gomes, 777',bairro:'Segismundo Pereira',cidade:'Uberlândia',concessionaria:'CEMIG'},
+  {num:211,nome:'211 - SÃO JOAQUIM',regional:'1',cnpj:'04.737.552/0011-00',contato:'(31) 99867-2902',endereco:'Rua Rubi, 515',bairro:'São Joaquim',cidade:'Contagem',concessionaria:'CEMIG'},
+  {num:213,nome:'213 - PATOS DE MINAS I',regional:'4',cnpj:'04.737.552/0013-71',contato:'(31) 99590-2113',endereco:'Av. Fátima Porto, 4065',bairro:'Jardim Andrades',cidade:'Patos de Minas',concessionaria:'CEMIG'},
+  {num:214,nome:'214 - ITUIUTABA',regional:'3',cnpj:'04.737.552/0014-52',contato:'(31) 99679-4936',endereco:'Av. Minas Gerais, 2901',bairro:'Gerson Baduy II',cidade:'Ituiutaba',concessionaria:'CEMIG'},
+  {num:215,nome:'215 - ALFENAS',regional:'5',cnpj:'04.737.552/0015-33',contato:'(31) 99566-6435',endereco:'Av Mario Barbosa Vieira, 250',bairro:'Loteamento Trevo',cidade:'Alfenas',concessionaria:'CEMIG'},
+  {num:216,nome:'216 - POUSO ALEGRE',regional:'5',cnpj:'04.737.552/0016-14',contato:'(31) 99566-9014',endereco:'Rodovia JK BR 459, S/N',bairro:'Fátima I',cidade:'Pouso Alegre',concessionaria:'CEMIG'},
+  {num:217,nome:'217 - SANT. DO PARAÍSO',regional:'2',cnpj:'04.737.552/0017-03',contato:'(31) 99875-8505',endereco:'Rua 3, 173',bairro:'Parque Veneza',cidade:'Santana do Paraíso',concessionaria:'CEMIG'},
+  {num:218,nome:'218 - ARAPORÃ',regional:'3',cnpj:'04.737.552/0018-86',contato:'(31) 99540-6494',endereco:'Av Santa Bárbara, 1013',bairro:'',cidade:'Araporã',concessionaria:'CEMIG'},
+  {num:219,nome:'219 - MONTES CLAROS I',regional:'8',cnpj:'04.737.552/0019-67',contato:'(31) 99722-2914',endereco:'Av Francisco Caetani, 2029',bairro:'Major Prates',cidade:'Montes Claros',concessionaria:'CEMIG'},
+  {num:220,nome:'220 - UBÁ',regional:'6',cnpj:'04.737.552/0020-09',contato:'(31) 99611-8012',endereco:'Rod MGT 265, 2650',bairro:'Eixo Rodoviário',cidade:'Ubá',concessionaria:'ENERGISA'},
+  {num:221,nome:'221 - ARAGUARI',regional:'3',cnpj:'04.737.552/0021-81',contato:'(31) 99807-7750',endereco:'Av Teodoreto Veloso de Carvalho, 2800',bairro:'Sibipiruna',cidade:'Araguari',concessionaria:'CEMIG'},
+  {num:222,nome:'222 - UBERLÂNDIA II',regional:'3',cnpj:'04.737.552/0022-62',contato:'(31) 99686-8548',endereco:'Rua Diamante, 196',bairro:'Jardim Patrícia',cidade:'Uberlândia',concessionaria:'CEMIG'},
+  {num:223,nome:'223 - UBERABA II',regional:'3',cnpj:'04.737.552/0023-43',contato:'(31) 99603-6695',endereco:'Av Márcia Helena Moreira Silva, 579',bairro:'Parque das Laranjeiras',cidade:'Uberaba',concessionaria:'CEMIG'},
+  {num:224,nome:'224 - PARACATU',regional:'4',cnpj:'04.737.552/0024-24',contato:'(31) 99504-7377',endereco:'Avenida Brasília, 460',bairro:'Amoreiras II',cidade:'Paracatu',concessionaria:'CEMIG'},
+  {num:225,nome:'225 - PATROCÍNIO',regional:'4',cnpj:'04.737.552/0025-05',contato:'(31) 99859-3737',endereco:'Av Faria Pereira, 4554',bairro:'Industrial',cidade:'Patrocínio',concessionaria:'CEMIG'},
+  {num:226,nome:'226 - PARÁ DE MINAS',regional:'9',cnpj:'04.737.552/0026-96',contato:'(31) 99676-4216',endereco:'Av Presidente Vargas, 3465',bairro:'Mart Minas',cidade:'Pará de Minas',concessionaria:'CEMIG'},
+  {num:227,nome:'227 - TRÊS CORAÇÕES',regional:'5',cnpj:'04.737.552/0027-77',contato:'(31) 97116-6893',endereco:'Av Deputado Renato Azeredo, 3000',bairro:'Cidade Jardim',cidade:'Três Corações',concessionaria:'CEMIG'},
+  {num:228,nome:'228 - ARAXÁ',regional:'4',cnpj:'04.737.552/0028-58',contato:'(31) 97115-1637',endereco:'Ten Cel Hermenegildo Magalhães, 500',bairro:'Orozino Teixeira',cidade:'Araxá',concessionaria:'CEMIG'},
+  {num:229,nome:'229 - LAVRAS',regional:'5',cnpj:'04.737.552/0029-39',contato:'(31) 99541-4051',endereco:'R Paulo Camilo de Figueiredo, 67',bairro:'Jardim Floresta',cidade:'Lavras',concessionaria:'CEMIG'},
+  {num:230,nome:'230 - BARBACENA',regional:'6',cnpj:'04.737.552/0030-72',contato:'(31) 99905-6853',endereco:'Rua Demétrio Ribeiro, 1125',bairro:'Santo Antônio',cidade:'Barbacena',concessionaria:'CEMIG'},
+  {num:231,nome:'231 - PASSOS',regional:'9',cnpj:'04.737.552/0031-53',contato:'(31) 99910-0852',endereco:'Av Arlindo Figueiredo, 2211',bairro:'São Francisco',cidade:'Passos',concessionaria:'CEMIG'},
+  {num:232,nome:'232 - ITAÚNA',regional:'9',cnpj:'04.737.552/0032-34',contato:'(31) 97178-0228',endereco:'Rua Jacinto Ferreira, 491',bairro:'Vila Tavares',cidade:'Itaúna',concessionaria:'CEMIG'},
+  {num:233,nome:'233 - TEÓFILO OTONI',regional:'2',cnpj:'04.737.552/0033-15',contato:'(31) 99926-5733',endereco:'Av Luiz Boali Porto Salman, 2400',bairro:'Castro Pires',cidade:'Teófilo Otoni',concessionaria:'CEMIG'},
+  {num:234,nome:'234 - CONS. LAFAIETE',regional:'6',cnpj:'04.737.552/0034-04',contato:'(31) 99728-9206',endereco:'Rodovia BR 040, 27900',bairro:'Cárijós',cidade:'Conselheiro Lafaiete',concessionaria:'CEMIG'},
+  {num:235,nome:'235 - DAVID SARNOFF',regional:'1',cnpj:'04.737.552/0035-87',contato:'(31) 99793-8553',endereco:'Av General David Sarnoff, 3185',bairro:'Cidade Industrial',cidade:'Contagem',concessionaria:'CEMIG'},
+  {num:236,nome:'236 - VARGINHA',regional:'5',cnpj:'04.737.552/0036-68',contato:'(31) 99518-8583',endereco:'Avenida Doutor Mário Frota, 200',bairro:'Santa Maria',cidade:'Varginha',concessionaria:'CEMIG'},
+  {num:237,nome:'237 - DIVINÓPOLIS II',regional:'9',cnpj:'04.737.552/0037-49',contato:'(31) 99716-6315',endereco:'R Rio de Janeiro, 2220',bairro:'Rancho Alegre',cidade:'Divinópolis',concessionaria:'CEMIG'},
+  {num:238,nome:'238 - UBERLÂNDIA III',regional:'3',cnpj:'04.737.552/0038-20',contato:'(31) 99535-0951',endereco:'Av Vereador Carlito Cordeiro, 41',bairro:'Jardim Botânico',cidade:'Uberlândia',concessionaria:'CEMIG'},
+  {num:239,nome:'239 - ITABIRA',regional:'2',cnpj:'04.737.552/0039-00',contato:'(31) 99579-2711',endereco:'Av Doutor Pedro Guerra, 1282',bairro:'Gabiroba',cidade:'Itabira',concessionaria:'CEMIG'},
+  {num:240,nome:'240 - UNAÍ',regional:'4',cnpj:'04.737.552/0040-44',contato:'(31) 99819-1818',endereco:'R Arlindo Gomes Branquinho, 35',bairro:'Capim Branco II',cidade:'Unaí',concessionaria:'CEMIG'},
+  {num:241,nome:'241 - SÃO JOÃO DEL REI',regional:'6',cnpj:'04.737.552/0041-25',contato:'(31) 99617-9161',endereco:'Av Trinta e Um de Março, 4000',bairro:'Colônia do Marçal',cidade:'São João del Rei',concessionaria:'CEMIG'},
+  {num:242,nome:'242 - POÇOS DE CALDAS',regional:'5',cnpj:'04.737.552/0042-06',contato:'(31) 97129-8523',endereco:'Avenida Alcoa, 1113',bairro:'Jardim Paraíso',cidade:'Poços de Caldas',concessionaria:'DME'},
+  {num:244,nome:'244 - JOÃO MONLEVADE',regional:'2',cnpj:'04.737.552/0044-78',contato:'(31) 97176-8454',endereco:'Av Alberto Lima, 1655',bairro:'Nova Aclimatação',cidade:'João Monlevade',concessionaria:'CEMIG'},
+  {num:245,nome:'245 - PATOS DE MINAS II',regional:'4',cnpj:'04.737.552/0045-59',contato:'(31) 99520-5674',endereco:'Av Marabá, 4587',bairro:'Bela Vista',cidade:'Patos de Minas',concessionaria:'CEMIG'},
+  {num:246,nome:'246 - UBERLÂNDIA IV',regional:'3',cnpj:'04.737.552/0046-30',contato:'(31) 99809-3281',endereco:'Avenida Balaiadas, 865',bairro:'Nossa Sra. das Graças',cidade:'Uberlândia',concessionaria:'CEMIG'},
+  {num:247,nome:'247 - BOM DESPACHO',regional:'9',cnpj:'04.737.552/0047-10',contato:'(31) 97187-2764',endereco:'Av Doutor Roberto de Melo Queiroz, 1793',bairro:'Novo São José',cidade:'Bom Despacho',concessionaria:'CEMIG'},
+  {num:248,nome:'248 - CAMPO BELO',regional:'5',cnpj:'04.737.552/0048-00',contato:'(31) 99627-3647',endereco:'Avenida São João, 1305',bairro:'Jardim América',cidade:'Campo Belo',concessionaria:'CEMIG'},
+  {num:249,nome:'249 - MONTE CARMELO',regional:'4',cnpj:'04.737.552/0049-82',contato:'(31) 99613-3863',endereco:'Av das Palmeiras, 370',bairro:'Zona de Expansão Urbana',cidade:'Monte Carmelo',concessionaria:'CEMIG'},
+  {num:250,nome:'250 - JANAÚBA',regional:'8',cnpj:'04.737.552/0050-16',contato:'(31) 99614-9074',endereco:'Av Brasil, 1701',bairro:'Esplanada',cidade:'Janaúba',concessionaria:'CEMIG'},
+  {num:251,nome:'251 - SERRANO',regional:'1',cnpj:'04.737.552/0051-05',contato:'(31) 99505-2777',endereco:'Av. Heraclito Mourão de Miranda, 91',bairro:'Serrano',cidade:'Belo Horizonte',concessionaria:'CEMIG'},
+  {num:252,nome:'252 - NOVA LIMA',regional:'1',cnpj:'04.737.552/0052-88',contato:'(31) 99761-5207',endereco:'Rod José Francisco da Silva, 250',bairro:'Chácara Bom Retiro',cidade:'Nova Lima',concessionaria:'CEMIG'},
+  {num:253,nome:'253 - JUIZ DE FORA II',regional:'6',cnpj:'04.737.552/0053-69',contato:'(31) 99978-8221',endereco:'Av Deusdedith Salgado, 4895',bairro:'Teixeiras',cidade:'Juiz de Fora',concessionaria:'CEMIG'},
+  {num:254,nome:'254 - JOÃO PINHEIRO',regional:'4',cnpj:'04.737.552/0054-40',contato:'(31) 99640-8158',endereco:'Av Mário José da Silveira, 1151',bairro:'Divinópolis',cidade:'João Pinheiro',concessionaria:'CEMIG'},
+  {num:255,nome:'255 - LEOPOLDINA',regional:'6',cnpj:'04.737.552/0055-20',contato:'(31) 99940-5587',endereco:'R Carmita Monteiro, 400',bairro:'Maria Guimarães França',cidade:'Leopoldina',concessionaria:'ENERGISA'},
+  {num:256,nome:'256 - CARATINGA',regional:'2',cnpj:'04.737.552/0056-01',contato:'(31) 97222-9864',endereco:'Av Professor Armando Alves da Silva, 990',bairro:'Zacarias',cidade:'Caratinga',concessionaria:'CEMIG'},
+  {num:257,nome:'257 - CONGONHAS',regional:'6',cnpj:'04.737.552/0057-92',contato:'(31) 99070-8670',endereco:'Av Sardenha, 315',bairro:'Jardim Vila Andreza',cidade:'Congonhas',concessionaria:'CEMIG'},
+  {num:258,nome:'258 - TRÊS PONTAS',regional:'5',cnpj:'04.737.552/0058-73',contato:'(31) 99079-7185',endereco:'Av Prefeito Nilson Vilela, 350',bairro:'Esperança',cidade:'Três Pontas',concessionaria:'CEMIG'},
+  {num:259,nome:'259 - MONTES CLAROS II',regional:'8',cnpj:'04.737.552/0059-54',contato:'(31) 99079-1358',endereco:'Av Independência, 2222',bairro:'Independência',cidade:'Montes Claros',concessionaria:'CEMIG'},
+  {num:260,nome:'260 - MONTES CLAROS III',regional:'8',cnpj:'04.737.552/0060-98',contato:'(31) 99731-3022',endereco:'Comendador Antônio Loureiro Ramos, 88',bairro:'Distrito Industrial',cidade:'Montes Claros',concessionaria:'CEMIG'},
+  {num:261,nome:'261 - VESPASIANO',regional:'7',cnpj:'04.737.552/0061-79',contato:'(31) 99084-5512',endereco:'Av Manoel Bertoldo Fagundes, 150',bairro:'Nova Granja',cidade:'Vespasiano',concessionaria:'CEMIG'},
+  {num:262,nome:'262 - BETIM I',regional:'9',cnpj:'04.737.552/0062-50',contato:'(31) 99084-5867',endereco:'Av Edméia Mattos Lazzarotti, 3152',bairro:'Ingá Alto',cidade:'Betim',concessionaria:'CEMIG'},
+  {num:263,nome:'263 - LINHA VERDE',regional:'7',cnpj:'04.737.552/0063-30',contato:'(31) 99079-3954',endereco:'Rua José Carcheno, 279',bairro:'Jaqueline',cidade:'Belo Horizonte',concessionaria:'CEMIG'},
+  {num:264,nome:'264 - EXTREMA',regional:'5',cnpj:'04.737.552/0064-11',contato:'(31) 99731-5713',endereco:'Avenida Nicolau Cesarino, 5538',bairro:'Tenentes',cidade:'Extrema',concessionaria:'ENERGISA'},
+  {num:265,nome:'265 - UBERABA III',regional:'3',cnpj:'04.737.552/0065-00',contato:'(31) 99084-6420',endereco:'R Maria Bárbara de Souza, 975',bairro:'Olinda',cidade:'Uberaba',concessionaria:'CEMIG'},
+  {num:267,nome:'267 - CURVELO',regional:'8',cnpj:'04.737.552/0067-64',contato:'(31) 99069-6991',endereco:'Av Doutor Dalton Moreira Canabrava, 860',bairro:'Bela Vista',cidade:'Curvelo',concessionaria:'CEMIG'},
+  {num:271,nome:'271 - BETIM II',regional:'9',cnpj:'04.737.552/0071-40',contato:'(31) 99063-1058',endereco:'Via Expressa, 13300',bairro:'Duque de Caxias',cidade:'Betim',concessionaria:'CEMIG'},
+  {num:272,nome:'272 - PIRAPORA',regional:'4',cnpj:'04.737.552/0072-21',contato:'(31) 97192-9948',endereco:'Rua Montes Claros, 3000',bairro:'Cícero Passos',cidade:'Pirapora',concessionaria:'CEMIG'},
+  {num:273,nome:'273 - BARREIRO',regional:'1',cnpj:'04.737.552/0073-02',contato:'-',endereco:'Avenida Afonso Vaz de Melo, 1795',bairro:'Diamante',cidade:'Belo Horizonte',concessionaria:'CEMIG'},
+  {num:274,nome:'274 - JANUÁRIA',regional:'8',cnpj:'04.737.552/0074-93',contato:'(31) 99876-0206',endereco:'Av. Marechal Deodoro da Fonseca, S/N',bairro:'São Miguel',cidade:'Januária',concessionaria:'CEMIG'},
+  {num:276,nome:'276 - IBIRITÉ',regional:'1',cnpj:'-',contato:'-',endereco:'-',bairro:'',cidade:'Ibirité',concessionaria:'CEMIG'},
+  {num:277,nome:'277 - SABARÁ',regional:'1',cnpj:'04.737.552/0077-36',contato:'-',endereco:'Av José Cândido da Silveira, 2996',bairro:'Ana Lúcia',cidade:'Sabará',concessionaria:'CEMIG'},
+  {num:278,nome:'278 - RIBEIRÃO DAS NEVES',regional:'1',cnpj:'04.737.552/0078-17',contato:'-',endereco:'Av Ivo de Gomes de Abreu, 101',bairro:'Porto Seguro',cidade:'Ribeirão das Neves',concessionaria:'CEMIG'},
+  {num:279,nome:'279 - LAGOA SANTA',regional:'7',cnpj:'04.737.552/0079-06',contato:'-',endereco:'Av Pref. João Daher, 787',bairro:'Brant',cidade:'Lagoa Santa',concessionaria:'CEMIG'},
+  {num:280,nome:'280 - PEDRO LEOPOLDO',regional:'7',cnpj:'04.737.552/0080-31',contato:'-',endereco:'R Fernando Gonçalves da Silva, 130',bairro:'Novo Campinho',cidade:'Pedro Leopoldo',concessionaria:'CEMIG'},
+  {num:281,nome:'281 - CAETÉ',regional:'2',cnpj:'04.737.552/0081-12',contato:'-',endereco:'Av Dr. João Pinheiro, 4845',bairro:'Centro',cidade:'Caeté',concessionaria:'CEMIG'},
+  {num:283,nome:'283 - SILVA LOBO',regional:'1',cnpj:'04.737.552/0083-84',contato:'-',endereco:'Av Silva Lobo, 1000',bairro:'Nova Suíssa',cidade:'Belo Horizonte',concessionaria:'CEMIG'},
+  {num:284,nome:'284 - SETE LAGOAS II',regional:'8',cnpj:'04.737.552/0084-65',contato:'-',endereco:'Av Pref. Albert Moura, 1260',bairro:'Distrito Industrial',cidade:'Sete Lagoas',concessionaria:'CEMIG'},
+  {num:285,nome:'285 - LARANJEIRAS (BETIM)',regional:'9',cnpj:'04.737.552/0085-46',contato:'-',endereco:'Av Juiz Marco Túlio Isaac, 10293',bairro:'Laranjeiras',cidade:'Betim',concessionaria:'CEMIG'},
+  {num:286,nome:'286 - CRISTIANO MACHADO',regional:'7',cnpj:'04.737.552/0086-27',contato:'-',endereco:'Av Cristiano Machado, 10732',bairro:'Jardim Guanabara',cidade:'Belo Horizonte',concessionaria:'CEMIG'},
+  {num:287,nome:'287 - EDMÉIA (BETIM)',regional:'9',cnpj:'04.737.552/0087-08',contato:'-',endereco:'Av Edméia Mattos Lazzarotti, 4455',bairro:'Senhora das Graças',cidade:'Betim',concessionaria:'CEMIG'},
+  {num:288,nome:'288 - STA LUZIA (CENTRO)',regional:'7',cnpj:'04.737.552/0088-99',contato:'-',endereco:'R José Tofani Júnior, 35',bairro:'Nossa Sra. das Graças',cidade:'Santa Luzia',concessionaria:'CEMIG'},
+  {num:289,nome:'289 - SÃO BENEDITO (STA LUZIA)',regional:'7',cnpj:'04.737.552/0089-70',contato:'-',endereco:'Av Brasília, 3470',bairro:'Duquesa 1 (São Benedito)',cidade:'Santa Luzia',concessionaria:'CEMIG'},
+];
+
+// ═══════════════════════════════════════════
+//  RETROFIT DATA
+// ═══════════════════════════════════════════
+const RETROFIT = [
+  {loja:'285 - Betim (Laranjeiras)',montagem:'02/fev',rm_merc:'03/fev',rm_perec:'12/fev',entrega:'22/fev',inauguracao:'24/fev/2026',resp_tec:'Milena MM: (31) 97180-6467',resp_mont:'Sidnei: (34) 99181-6164'},
+  {loja:'288 – Santa Luzia II',montagem:'10/fev',rm_merc:'11/fev',rm_perec:'23/fev',entrega:'03/mar',inauguracao:'05/mar/2026',resp_tec:'Paulo Externo: (31) 99363-0281',resp_mont:'Guilherme: (38) 99911-9622'},
+  {loja:'284 - Sete Lagoas II',montagem:'17/fev',rm_merc:'18/fev',rm_perec:'02/mar',entrega:'10/mar',inauguracao:'12/mar/2026',resp_tec:'Jonathan Externo: (31) 99338-9296',resp_mont:'André Godinho: (38) 99959-1040'},
+  {loja:'216 - Pouso Alegre',montagem:'29/jan',rm_merc:'-',rm_perec:'-',entrega:'17/mar',inauguracao:'19/mar/2026',resp_tec:'Leonardo MM: (31) 99076-3841',resp_mont:'Helder: (32) 99142-9433'},
+  {loja:'289 - Santa Luzia (São Benedito)',montagem:'02/mar',rm_merc:'03/mar',rm_perec:'12/mar',entrega:'22/mar',inauguracao:'24/mar/2026',resp_tec:'Paulo Externo: (31) 99363-0281',resp_mont:'Rafael: (34) 99914-1430'},
+  {loja:'286 – BH - Av Cristiano Machado',montagem:'09/mar',rm_merc:'10/mar',rm_perec:'19/mar',entrega:'29/mar',inauguracao:'31/mar/2026',resp_tec:'Carlos Externo: (34) 9732-3190',resp_mont:'Erica: (34) 99654-5427'},
+  {loja:'287 – Betim III - Senhora das Graças',montagem:'16/mar',rm_merc:'17/mar',rm_perec:'26/mar',entrega:'05/abr',inauguracao:'07/abr/2026',resp_tec:'Pedro MM: (31) 99084-6276',resp_mont:'Guilherme: (38) 99911-9622'},
+  {loja:'283 – BH - Avenida Silva Lobo',montagem:'17/mar',rm_merc:'18/mar',rm_perec:'30/mar',entrega:'07/abr',inauguracao:'09/abr/2026',resp_tec:'Milena MM: (31) 97180-6467',resp_mont:'Amauri: (34) 99765-3958'},
+  {loja:'276 - Ibirité',montagem:'25/mar',rm_merc:'26/mar',rm_perec:'06/abr',entrega:'14/abr',inauguracao:'16/abr/2026',resp_tec:'Leonardo MM: (31) 99076-3841',resp_mont:'Sidnei: (34) 99181-6164'},
+];
+
+// ═══════════════════════════════════════════
+//  EXPANSÃO DATA
+// ═══════════════════════════════════════════
+const EXPANSAO = [
+  {loja:'202',nome:'RIACHO',cnpj:'04.737.552/0002-19',envio:'07/02/2026',revisao:'22/02/2026',compra:'04/03/2026',inicio:'13/04/2026',entrega:'02/06/2026'},
+  {loja:'210',nome:'UBERLÂNDIA I',cnpj:'04.737.552/0010-29',envio:'07/02/2026',revisao:'22/02/2026',compra:'04/03/2026',inicio:'13/04/2026',entrega:'02/06/2026'},
+  {loja:'213',nome:'PATOS DE MINAS I',cnpj:'04.737.552/0013-71',envio:'07/02/2026',revisao:'22/02/2026',compra:'04/03/2026',inicio:'13/04/2026',entrega:'02/06/2026'},
+  {loja:'215',nome:'ALFENAS',cnpj:'04.737.552/0015-33',envio:'29/03/2026',revisao:'13/04/2026',compra:'23/04/2026',inicio:'02/06/2026',entrega:'22/07/2026'},
+  {loja:'218',nome:'ARAPORÃ',cnpj:'04.737.552/0018-86',envio:'29/03/2026',revisao:'13/04/2026',compra:'23/04/2026',inicio:'02/06/2026',entrega:'22/07/2026'},
+  {loja:'221',nome:'ARAGUARI',cnpj:'04.737.552/0021-81',envio:'29/03/2026',revisao:'13/04/2026',compra:'23/04/2026',inicio:'02/06/2026',entrega:'22/07/2026'},
+  {loja:'228',nome:'ARAXÁ',cnpj:'04.737.552/0028-58',envio:'18/05/2026',revisao:'02/06/2026',compra:'12/06/2026',inicio:'22/07/2026',entrega:'10/09/2026'},
+  {loja:'230',nome:'BARBACENA',cnpj:'04.737.552/0030-72',envio:'18/05/2026',revisao:'02/06/2026',compra:'12/06/2026',inicio:'22/07/2026',entrega:'10/09/2026'},
+  {loja:'234',nome:'CONSELHEIRO LAFAIETE',cnpj:'04.737.552/0034-04',envio:'18/05/2026',revisao:'02/06/2026',compra:'12/06/2026',inicio:'22/07/2026',entrega:'10/09/2026'},
+  {loja:'236',nome:'VARGINHA',cnpj:'04.737.552/0036-68',envio:'07/07/2026',revisao:'22/07/2026',compra:'01/08/2026',inicio:'10/09/2026',entrega:'30/10/2026'},
+  {loja:'240',nome:'UNAÍ',cnpj:'04.737.552/0040-44',envio:'07/07/2026',revisao:'22/07/2026',compra:'01/08/2026',inicio:'10/09/2026',entrega:'30/10/2026'},
+];
+
+// ═══════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════
+let map, markerGroup, tileLayer, stateLayer, neighborLayer;
+let currentTheme = 'light';
+
+const TILES = {
+  light: {
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    opts: { attribution:'© OpenStreetMap © CARTO', subdomains:'abcd', maxZoom:19 }
+  },
+  dark: {
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    opts: { attribution:'© OpenStreetMap © CARTO', subdomains:'abcd', maxZoom:19 }
+  }
+};
+
+function initMap(){
+  if(map) return;
+  map = L.map('map', {zoomControl:true}).setView([-18.5122,-44.5550], 7);
+  tileLayer = L.tileLayer(TILES.light.url, TILES.light.opts).addTo(map);
+  markerGroup = L.layerGroup().addTo(map);
+  loadStateBorders();
+  renderMarkers();
+}
+
+// ── GeoJSON borders ──
+function getStateStyle(isDark){
+  return {
+    MG: { color: isDark ? '#4ade80' : '#1a7a2e', weight: 2.5, fillColor: isDark ? '#1a7a2e' : '#e8f5e9', fillOpacity: isDark ? 0.08 : 0.12, dashArray: null },
+    neighbor: { color: isDark ? '#64748b' : '#94a3b8', weight: 1.5, fillColor: 'transparent', fillOpacity: 0, dashArray: '4' }
+  };
+}
+
+function loadStateBorders(){
+  // Fetch Brazil states GeoJSON from a reliable public source
+  fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/brazil-states.geojson')
+    .then(r => r.json())
+    .then(data => {
+      const isDark = currentTheme === 'dark';
+      const styles = getStateStyle(isDark);
+
+      // Neighbors of MG
+      const mgNeighbors = ['SP','RJ','ES','BA','GO','DF','MS'];
+
+      neighborLayer = L.geoJSON(data, {
+        filter: f => mgNeighbors.includes(f.properties.sigla),
+        style: styles.neighbor,
+        onEachFeature: (f, layer) => {
+          layer.bindTooltip(f.properties.name, {permanent:false, direction:'center', className:'state-tooltip'});
+        }
+      }).addTo(map);
+
+      stateLayer = L.geoJSON(data, {
+        filter: f => f.properties.sigla === 'MG',
+        style: styles.MG,
+        onEachFeature: (f, layer) => {
+          layer.bindTooltip('Minas Gerais', {permanent:false, direction:'center', className:'state-tooltip'});
+        }
+      }).addTo(map);
+    })
+    .catch(()=>{
+      // fallback: try alternative source
+      fetch('https://servicodados.ibge.gov.br/api/v3/malhas/estados/31?formato=application/vnd.geo+json')
+        .then(r=>r.json())
+        .then(data=>{
+          const isDark = currentTheme === 'dark';
+          const styles = getStateStyle(isDark);
+          stateLayer = L.geoJSON(data, { style: styles.MG }).addTo(map);
+        }).catch(()=>{});
+    });
+}
+
+function updateBorderStyles(){
+  const isDark = currentTheme === 'dark';
+  const styles = getStateStyle(isDark);
+  if(stateLayer) stateLayer.setStyle(styles.MG);
+  if(neighborLayer) neighborLayer.setStyle(styles.neighbor);
+}
+
+function setMapTheme(theme){
+  currentTheme = theme;
+  // swap tile layer
+  if(tileLayer) map.removeLayer(tileLayer);
+  tileLayer = L.tileLayer(TILES[theme].url, TILES[theme].opts).addTo(map);
+  // push tile behind GeoJSON layers
+  tileLayer.bringToBack();
+  // update border colors
+  updateBorderStyles();
+  // update button styles
+  const btnL = document.getElementById('btn-theme-light');
+  const btnD = document.getElementById('btn-theme-dark');
+  if(theme === 'light'){
+    btnL.style.cssText += ';background:var(--green);color:#fff;border-color:var(--green);';
+    btnD.style.cssText += ';background:#f1f3f5;color:var(--sub);border-color:var(--border);';
+  } else {
+    btnD.style.cssText += ';background:#1e293b;color:#94a3b8;border-color:#334155;';
+    btnL.style.cssText += ';background:#f1f3f5;color:var(--sub);border-color:var(--border);';
+  }
+}
+
+function makeIcon(color){
+  return L.divIcon({
+    className:'',
+    html:`<div style="width:28px;height:28px;background:${color};border:3px solid #fff;border-radius:50%;
+      box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;
+      font-size:11px;font-weight:800;color:#fff;">🏪</div>`,
+    iconSize:[28,28],iconAnchor:[14,14]
+  });
+}
+
+function renderMarkers(){
+  markerGroup.clearLayers();
+  const regFilter = document.getElementById('f-regional')?.value||'';
+  const srch = (document.getElementById('f-search')?.value||'').toLowerCase();
+  let count=0;
+  LOJAS.forEach(l=>{
+    if(regFilter && `Regional ${l.regional}`!==regFilter) return;
+    if(srch && !l.nome.toLowerCase().includes(srch) && !String(l.num).includes(srch)) return;
+    const coords = l.lat && l.lng ? [l.lat,l.lng] : getCoords(l);
+    const col = REGIONAL_COLORS[l.regional]||'#888';
+    const mk = L.marker(coords,{icon:makeIcon(col)});
+    const truck = getTruck(l.num);
+    const ger = l.gerente||MANAGERS[l.num]||'—';
+    const inst = l.instalacao||INSTALLATIONS[l.num]||'—';
+    mk.bindPopup(`
+      <div style="min-width:240px;">
+        <div class="popup-title">${l.nome}</div>
+        <div class="popup-row"><span class="popup-lbl">Endereço:</span><span class="popup-val">${l.endereco}, ${l.bairro}</span></div>
+        <div class="popup-row"><span class="popup-lbl">Cidade:</span><span class="popup-val">${l.cidade||'—'}</span></div>
+        <div class="popup-row"><span class="popup-lbl">Contato:</span><span class="popup-val">${l.contato||'—'}</span></div>
+        <div class="popup-row"><span class="popup-lbl">Gerente:</span><span class="popup-val">${ger}</span></div>
+        <div class="popup-row"><span class="popup-lbl">Regional:</span><span class="popup-val"><span class="popup-badge badge-green">Regional ${l.regional}</span></span></div>
+        <div class="popup-row"><span class="popup-lbl">Supervisor:</span><span class="popup-val">${SUPERVISORS[l.regional]||'—'}</span></div>
+        <div class="popup-row"><span class="popup-lbl">Ger. Regional:</span><span class="popup-val">${GER_REGIONAL[l.regional]||'—'}</span></div>
+        <div class="popup-row"><span class="popup-lbl">Caminhão:</span><span class="popup-val"><span class="popup-badge badge-blue">${truck}</span></span></div>
+        <div class="popup-row"><span class="popup-lbl">Instalação:</span><span class="popup-val">${inst}</span></div>
+        <div class="popup-row"><span class="popup-lbl">Concession.:</span><span class="popup-val">${l.concessionaria||'CEMIG'}</span></div>
+        <div class="popup-row"><span class="popup-lbl">CNPJ:</span><span class="popup-val">${l.cnpj||'—'}</span></div>
+      </div>
+    `,{maxWidth:300});
+    markerGroup.addLayer(mk);
+    count++;
+  });
+  const el=document.getElementById('map-count');
+  if(el) el.textContent=`${count} loja${count!==1?'s':''} exibida${count!==1?'s':''}`;
+}
+
+function filterMap(){renderMarkers();}
+
+// ═══════════════════════════════════════════
+//  TABLE
+// ═══════════════════════════════════════════
+function renderTable(){
+  const q=(document.getElementById('tbl-search')?.value||'').toLowerCase();
+  const tbody=document.getElementById('lojas-tbody');
+  if(!tbody) return;
+  const filtered=LOJAS.filter(l=>
+    l.nome.toLowerCase().includes(q)||
+    String(l.num).includes(q)||
+    (l.cidade||'').toLowerCase().includes(q)||
+    (MANAGERS[l.num]||'').toLowerCase().includes(q)
+  );
+  tbody.innerHTML=filtered.sort((a,b)=>a.num-b.num).map(l=>`
+    <tr>
+      <td><b>${l.num}</b></td>
+      <td>${l.nome}</td>
+      <td><span class="regional-badge">R${l.regional}</span></td>
+      <td>${l.gerente||MANAGERS[l.num]||'—'}</td>
+      <td>${l.contato||'—'}</td>
+      <td>${l.cidade||'—'}</td>
+      <td style="font-size:.75rem;">${l.cnpj||'—'}</td>
+      <td style="font-size:.75rem;">${getTruck(l.num)}</td>
+      <td style="font-size:.75rem;">${l.instalacao||INSTALLATIONS[l.num]||'—'}</td>
+      <td>
+        <button class="action-btn btn-edit" onclick="requireLogin(()=>openModal(${l.num}))">✏️</button>
+        <button class="action-btn btn-del" onclick="requireLogin(()=>delStore(${l.num}))">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════
+//  MODAL CRUD
+// ═══════════════════════════════════════════
+let editingNum=null;
+
+function openModal(num){
+  editingNum=num;
+  const bg=document.getElementById('modal-bg');
+  document.getElementById('modal-title').textContent=num?'Editar Loja':'Nova Loja';
+  if(num){
+    const l=LOJAS.find(x=>x.num===num);
+    if(!l) return;
+    document.getElementById('f-num').value=l.num;
+    document.getElementById('f-nome').value=l.nome;
+    document.getElementById('f-reg').value=l.regional;
+    document.getElementById('f-cnpj').value=l.cnpj||'';
+    document.getElementById('f-contato').value=l.contato||'';
+    document.getElementById('f-end').value=l.endereco||'';
+    document.getElementById('f-bairro').value=l.bairro||'';
+    document.getElementById('f-cidade').value=l.cidade||'';
+    document.getElementById('f-gerente').value=l.gerente||MANAGERS[num]||'';
+    document.getElementById('f-tel-ger').value=l.tel_ger||'';
+    document.getElementById('f-supervisor').value=l.supervisor||SUPERVISORS[l.regional]||'';
+    document.getElementById('f-ger-reg').value=l.ger_reg||GER_REGIONAL[l.regional]||'';
+    document.getElementById('f-cam').value=l.cam||getTruck(num);
+    document.getElementById('f-inst').value=l.instalacao||INSTALLATIONS[num]||'';
+    document.getElementById('f-lat').value=l.lat||'';
+    document.getElementById('f-lng').value=l.lng||'';
+    document.getElementById('f-conc').value=l.concessionaria||'CEMIG';
+    document.getElementById('f-pragas').value=l.pragas||PEST_CONTROL[num]||'';
+  } else {
+    ['f-num','f-nome','f-cnpj','f-contato','f-end','f-bairro','f-cidade',
+     'f-gerente','f-tel-ger','f-supervisor','f-ger-reg','f-cam','f-inst','f-lat','f-lng','f-conc','f-pragas']
+    .forEach(id=>document.getElementById(id).value='');
+  }
+  bg.classList.add('open');
+}
+
+function closeModal(){document.getElementById('modal-bg').classList.remove('open');}
+
+function saveStore(){
+  const num=parseInt(document.getElementById('f-num').value);
+  if(!num){alert('Informe o número da loja.');return;}
+  const nome=document.getElementById('f-nome').value.trim();
+  if(!nome){alert('Informe o nome da loja.');return;}
+  const obj={
+    num,nome,
+    regional:document.getElementById('f-reg').value,
+    cnpj:document.getElementById('f-cnpj').value.trim(),
+    contato:document.getElementById('f-contato').value.trim(),
+    endereco:document.getElementById('f-end').value.trim(),
+    bairro:document.getElementById('f-bairro').value.trim(),
+    cidade:document.getElementById('f-cidade').value.trim(),
+    gerente:document.getElementById('f-gerente').value.trim(),
+    tel_ger:document.getElementById('f-tel-ger').value.trim(),
+    supervisor:document.getElementById('f-supervisor').value.trim(),
+    ger_reg:document.getElementById('f-ger-reg').value.trim(),
+    cam:document.getElementById('f-cam').value.trim(),
+    instalacao:document.getElementById('f-inst').value.trim(),
+    lat:parseFloat(document.getElementById('f-lat').value)||null,
+    lng:parseFloat(document.getElementById('f-lng').value)||null,
+    concessionaria:document.getElementById('f-conc').value.trim(),
+    pragas:document.getElementById('f-pragas').value.trim(),
+  };
+  if(editingNum){
+    const idx=LOJAS.findIndex(x=>x.num===editingNum);
+    if(idx>=0) LOJAS[idx]=obj;
+  } else {
+    if(LOJAS.find(x=>x.num===num)){alert('Loja já existe.');return;}
+    LOJAS.push(obj);
+  }
+  closeModal(); renderTable(); renderMarkers(); renderDash();
+}
+
+function delStore(num){
+  if(!confirm(`Excluir loja ${num}?`)) return;
+  LOJAS=LOJAS.filter(x=>x.num!==num);
+  renderTable(); renderMarkers(); renderDash();
+}
+
+// ═══════════════════════════════════════════
+//  DASHBOARD
+// ═══════════════════════════════════════════
+function renderDash(){
+  // KPIs
+  const total=LOJAS.length;
+  const regionais=new Set(LOJAS.map(l=>l.regional)).size;
+  const cidades=new Set(LOJAS.map(l=>l.cidade).filter(Boolean)).size;
+  document.getElementById('kpi-grid').innerHTML=`
+    <div class="kpi"><div class="kpi-label">Total de Lojas</div><div class="kpi-val">${total}</div><div class="kpi-sub">Ativas na rede</div></div>
+    <div class="kpi"><div class="kpi-label">Regionais</div><div class="kpi-val">${regionais}</div><div class="kpi-sub">Áreas de gestão</div></div>
+    <div class="kpi"><div class="kpi-label">Cidades</div><div class="kpi-val">${cidades}</div><div class="kpi-sub">Em Minas Gerais</div></div>
+    <div class="kpi"><div class="kpi-label">Retrofit 2026</div><div class="kpi-val">${RETROFIT.length}</div><div class="kpi-sub">Lojas em programação</div></div>
+    <div class="kpi"><div class="kpi-label">Expansão</div><div class="kpi-val">${EXPANSAO.length}</div><div class="kpi-sub">Novas lojas previstas</div></div>
+  `;
+
+  // Bar – por regional
+  const byReg={};
+  LOJAS.forEach(l=>{byReg[l.regional]=(byReg[l.regional]||0)+1;});
+  const maxR=Math.max(...Object.values(byReg));
+  document.getElementById('bar-regional').innerHTML=
+    Object.entries(byReg).sort((a,b)=>a[0]-b[0]).map(([r,c])=>`
+      <div class="bar-row">
+        <span class="bar-label">Regional ${r}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(c/maxR*100).toFixed(0)}%;background:${REGIONAL_COLORS[r]}"></div></div>
+        <span class="bar-num">${c}</span>
+      </div>`).join('');
+
+  // Bar – por concessionária
+  const byConc={};
+  LOJAS.forEach(l=>{const c=l.concessionaria||'CEMIG';byConc[c]=(byConc[c]||0)+1;});
+  const maxC=Math.max(...Object.values(byConc));
+  document.getElementById('bar-conc').innerHTML=
+    Object.entries(byConc).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`
+      <div class="bar-row">
+        <span class="bar-label">${c}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(n/maxC*100).toFixed(0)}%"></div></div>
+        <span class="bar-num">${n}</span>
+      </div>`).join('');
+
+  // Bar – caminhão
+  const sqs=TRUCK_SEG_QUA_SEX.filter(n=>LOJAS.find(l=>l.num===n)).length;
+  const tqs=TRUCK_TER_QUI_SAB.filter(n=>LOJAS.find(l=>l.num===n)).length;
+  const maxT=Math.max(sqs,tqs);
+  document.getElementById('bar-cam').innerHTML=`
+    <div class="bar-row">
+      <span class="bar-label">Seg·Qua·Sex</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(sqs/maxT*100).toFixed(0)}%"></div></div>
+      <span class="bar-num">${sqs}</span>
+    </div>
+    <div class="bar-row">
+      <span class="bar-label">Ter·Qui·Sáb</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(tqs/maxT*100).toFixed(0)}%;background:#2563eb"></div></div>
+      <span class="bar-num">${tqs}</span>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════
+//  RETROFIT
+// ═══════════════════════════════════════════
+function getRetroStatus(inaug){
+  const [d,m,y]=inaug.replace(/\//g,' ').split(' ');
+  const months={fev:2,mar:3,abr:4,mai:5,jun:6,jul:7};
+  const dt=new Date(y,months[m]-1,parseInt(d));
+  const now=new Date();
+  if(dt<now) return '<span class="retro-badge rb-done">Concluído</span>';
+  const diff=(dt-now)/(1000*60*60*24);
+  if(diff<=45) return '<span class="retro-badge rb-soon">Em breve</span>';
+  return '<span class="retro-badge rb-future">Previsto</span>';
+}
+
+function renderRetrofit(){
+  document.getElementById('retrofit-tbody').innerHTML=RETROFIT.map((r,idx)=>`
+    <tr>
+      <td><b>${r.loja}</b></td>
+      <td>${r.montagem}</td><td>${r.rm_merc}</td><td>${r.rm_perec}</td>
+      <td>${r.entrega}</td>
+      <td><b>${r.inauguracao}</b></td>
+      <td style="font-size:.78rem;">${r.resp_tec}</td>
+      <td style="font-size:.78rem;">${r.resp_mont}</td>
+      <td>${getRetroStatus(r.inauguracao)}</td>
+      <td>
+        <button class="action-btn btn-edit" onclick="requireLogin(()=>openRetrofitModal(${idx}))">✏️</button>
+        <button class="action-btn btn-del" onclick="requireLogin(()=>delRetrofit(${idx}))">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════
+//  EXPANSÃO
+// ═══════════════════════════════════════════
+function getExpStatus(entrega){
+  const [d,m,y]=entrega.split('/');
+  const dt=new Date(y,parseInt(m)-1,parseInt(d));
+  const now=new Date();
+  if(dt<now) return '<span class="retro-badge rb-done">Entregue</span>';
+  const diff=(dt-now)/(1000*60*60*24);
+  if(diff<=90) return '<span class="retro-badge rb-soon">Em andamento</span>';
+  return '<span class="retro-badge rb-future">Planejado</span>';
+}
+
+function renderExpansao(){
+  document.getElementById('expansao-tbody').innerHTML=EXPANSAO.map((e,idx)=>`
+    <tr>
+      <td><b>${e.loja}</b></td><td>${e.nome}</td>
+      <td style="font-size:.75rem;">${e.cnpj}</td>
+      <td>${e.envio}</td><td>${e.revisao}</td>
+      <td>${e.compra}</td><td>${e.inicio}</td>
+      <td><b>${e.entrega}</b></td>
+      <td>${getExpStatus(e.entrega)}</td>
+      <td>
+        <button class="action-btn btn-edit" onclick="requireLogin(()=>openExpansaoModal(${idx}))">✏️</button>
+        <button class="action-btn btn-del" onclick="requireLogin(()=>delExpansao(${idx}))">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════
+function showTab(tab){
+  ['map','lojas','dash','retrofit','expansao','tecnicos','climatizacao','refrigeracao'].forEach(t=>{
+    const el=document.getElementById('page-'+t);
+    if(t==='map'){
+      // map page always stays in DOM, just hide visually to preserve Leaflet
+      el.style.visibility=(t===tab)?'visible':'hidden';
+      el.style.position=(t===tab)?'relative':'absolute';
+      el.style.zIndex=(t===tab)?'1':'-1';
+    } else {
+      el.classList.toggle('active',t===tab);
+    }
+  });
+  document.querySelectorAll('.tab').forEach((el,i)=>{
+    el.classList.toggle('active',['map','lojas','dash','retrofit','expansao','tecnicos','climatizacao','refrigeracao'][i]===tab);
+  });
+  if(tab==='map'&&map) setTimeout(()=>map.invalidateSize(),150);
+}
+
+// ═══════════════════════════════════════════
+//  TÉCNICOS DE MANUTENÇÃO
+// ═══════════════════════════════════════════
+let TECNICOS = [
+  {id:1,nome:'VINICIUS JULIANO DE SOUZA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'203',secao:'203 - MANUTENCAO',contato:'',email:'',empresa:'',obs:''},
+  {id:2,nome:'MATHEUS FELIPE NOGUEIRA DE MENEZES',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'206',secao:'206 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:3,nome:'WASHINGTON HENRIQUE DE SOUZA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'209',secao:'209 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:4,nome:'RAFAEL COSTA NORONHA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'213',secao:'213 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:5,nome:'MATHEUS DUARTE SILVA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'214',secao:'214 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:6,nome:'DIEL DA SILVA MACHADO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'215',secao:'215 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:7,nome:'JANDIR TEODORO DE LIMA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'217',secao:'217 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:8,nome:'CLAUDEMIR DE SOUZA MARINHO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'218',secao:'218 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:9,nome:'JUSCELINO MANOEL SABINO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'219',secao:'219 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:10,nome:'ADRIANO OLIVEIRA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'220',secao:'220 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:11,nome:'WESLEY DE OLIVEIRA FILHO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'221',secao:'221 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:12,nome:'JHONYS HENRIQUE SILVA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'222',secao:'222 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:13,nome:'DANIEL PEREIRA GONCALVES DE SOUZA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'224',secao:'224 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:14,nome:'JOAO PEDRO OLIVEIRA LEITE',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'225',secao:'225 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:15,nome:'JOSE GILSO CORREIA DOS SANTOS',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'226',secao:'226 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:16,nome:'LUIS FERNANDO QUINTILIANO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'227',secao:'227 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:17,nome:'GUSTAVO EXPEDITO LUCIO CUNHA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'229',secao:'229 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:18,nome:'GESIO ANTONIO BRUNELLI JUNIOR',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'230',secao:'230 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:19,nome:'LEANDRO PAULO DA SILVA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'231',secao:'231 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:20,nome:'LUCIANO ALVES MOREIRA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'232',secao:'232 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:21,nome:'NELSON COIMBRA FERREIRA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'233',secao:'233 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:22,nome:'NELSON COIMBRA FERREIRA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'234',secao:'234 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:23,nome:'LINCOLN LUIS DOS SANTOS',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'236',secao:'236 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:24,nome:'WELLITON ELIAS',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'237',secao:'237 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:25,nome:'CARLOS ALBERTO DE LIMA XAVIER',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'238',secao:'238 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:26,nome:'KAYZER DE SOUZA REIS',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'239',secao:'239 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:27,nome:'ANTONIO LAZARO DE OLIVEIRA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'240',secao:'240 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:28,nome:'LUAN NASCIMENTO SANTANA PRACHEDES',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'241',secao:'241 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:29,nome:'ELVIS CRISTIANO BARBOSA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'242',secao:'242 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:30,nome:'ANTONIO DE CAMPOS',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'244',secao:'244 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:31,nome:'CARLOS EDUARDO DE LANA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'245',secao:'245 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:32,nome:'DIVINO SERGIO BORGES',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'247',secao:'247 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:33,nome:'LUCAS LUCIANO GUIMARAES',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'248',secao:'248 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:34,nome:'EDUARDO HENRIQUE RAMOS DE FREITAS',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'249',secao:'249 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:35,nome:'RAFAEL SANTOS SAMPAIO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'250',secao:'250 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:36,nome:'COSME RAMOS DA CONCEICAO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'251',secao:'251 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:37,nome:'ELIZIARIO FERREIRA FREIRE',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'253',secao:'253 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:38,nome:'REGINALDO OLIVEIRA DO PRADO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'254',secao:'254 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:39,nome:'ALESSANDRO DA SILVA FILGUEIRA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'255',secao:'255 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:40,nome:'JOSE DE JESUS PERES DURAES',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'259',secao:'259 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:41,nome:'CELSO CALIXTO DE OLIVEIRA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'260',secao:'260 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:42,nome:'MAURO MARTINS FILHO',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'261',secao:'261 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:43,nome:'WERLEI MOREIRA DOS SANTOS',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'262',secao:'262 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:44,nome:'VICTOR SANTOS NOGUEIRA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'267',secao:'267 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:45,nome:'VALMIR ALVES DA SILVA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'271',secao:'271 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:46,nome:'MARQUES ISAEL GOMES',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'272',secao:'272 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:47,nome:'JADELSON RODRIGUES DA MATA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'274',secao:'274 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:48,nome:'ANTONIO MARCOS FERREIRA PASSOS',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'277',secao:'277 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+  {id:49,nome:'LUIDE HENRIQUE PINHEIRO DA SILVA',tipo:'TECNICO',funcao:'TECNICO DE MANUTENCAO',loja:'281',secao:'281 - ADMINISTRATIVO LOJA',contato:'',email:'',empresa:'',obs:''},
+];
+let tecNextId = 50;
+
+const TIPO_LABELS = {
+  'TECNICO': {label:'Técnico Manutenção', bg:'#d4f5dc', color:'#145e22'},
+  'PRESTADOR': {label:'Prestador', bg:'#dbeafe', color:'#1e40af'},
+  'OUTRO': {label:'Outro', bg:'#fef3c7', color:'#92400e'},
+};
+
+function renderTecnicos(){
+  const q = (document.getElementById('tec-search')?.value||'').toLowerCase();
+  const tipo = document.getElementById('tec-filter-tipo')?.value||'';
+  const tbody = document.getElementById('tecnicos-tbody');
+  if(!tbody) return;
+  const filtered = TECNICOS.filter(t =>
+    (!tipo || t.tipo === tipo) &&
+    (!q || t.nome.toLowerCase().includes(q) || t.loja.includes(q) || (t.empresa||'').toLowerCase().includes(q))
+  );
+  const canEdit = loggedIn;
+  tbody.innerHTML = filtered.map(t => {
+    const tp = TIPO_LABELS[t.tipo]||TIPO_LABELS['OUTRO'];
+    return `<tr>
+      <td><b>${t.nome}</b>${t.empresa ? `<br><span style="font-size:.74rem;color:var(--sub);">${t.empresa}</span>` : ''}</td>
+      <td><span class="regional-badge" style="background:${tp.bg};color:${tp.color};">${tp.label}</span><br><span style="font-size:.74rem;color:var(--sub);">${t.funcao||''}</span></td>
+      <td>${t.loja ? `<b>${t.loja}</b><br><span style="font-size:.74rem;color:var(--sub);">${t.secao||''}</span>` : '—'}</td>
+      <td style="font-size:.82rem;">${t.contato||'—'}${t.email ? `<br><span style="font-size:.74rem;color:var(--sub);">${t.email}</span>` : ''}</td>
+      <td style="font-size:.78rem;color:var(--sub);">${t.obs||'—'}</td>
+      <td>
+        <button class="action-btn btn-edit" onclick="requireLogin(()=>openTecModal(${t.id}))">✏️</button>
+        <button class="action-btn btn-del" onclick="requireLogin(()=>delTecnico(${t.id}))">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── TÉCNICOS MODAL ──
+let editingTecId = null;
+
+function openTecModal(id){
+  editingTecId = id;
+  document.getElementById('tec-modal-title').textContent = id ? 'Editar Registro' : 'Adicionar Técnico / Prestador';
+  if(id){
+    const t = TECNICOS.find(x=>x.id===id);
+    if(!t) return;
+    document.getElementById('tf-nome').value = t.nome||'';
+    document.getElementById('tf-tipo').value = t.tipo||'TECNICO';
+    document.getElementById('tf-loja').value = t.loja||'';
+    document.getElementById('tf-funcao').value = t.funcao||'';
+    document.getElementById('tf-secao').value = t.secao||'';
+    document.getElementById('tf-contato').value = t.contato||'';
+    document.getElementById('tf-email').value = t.email||'';
+    document.getElementById('tf-empresa').value = t.empresa||'';
+    document.getElementById('tf-obs').value = t.obs||'';
+  } else {
+    ['tf-nome','tf-loja','tf-funcao','tf-secao','tf-contato','tf-email','tf-empresa','tf-obs']
+      .forEach(id=>document.getElementById(id).value='');
+    document.getElementById('tf-tipo').value='TECNICO';
+  }
+  document.getElementById('tec-modal-bg').classList.add('open');
+}
+
+function closeTecModal(){
+  document.getElementById('tec-modal-bg').classList.remove('open');
+}
+
+function saveTecnico(){
+  const nome = document.getElementById('tf-nome').value.trim();
+  if(!nome){alert('Informe o nome.');return;}
+  const obj = {
+    id: editingTecId || tecNextId++,
+    nome,
+    tipo: document.getElementById('tf-tipo').value,
+    loja: document.getElementById('tf-loja').value.trim(),
+    funcao: document.getElementById('tf-funcao').value.trim(),
+    secao: document.getElementById('tf-secao').value.trim(),
+    contato: document.getElementById('tf-contato').value.trim(),
+    email: document.getElementById('tf-email').value.trim(),
+    empresa: document.getElementById('tf-empresa').value.trim(),
+    obs: document.getElementById('tf-obs').value.trim(),
+  };
+  if(editingTecId){
+    const idx = TECNICOS.findIndex(x=>x.id===editingTecId);
+    if(idx>=0) TECNICOS[idx]=obj;
+  } else {
+    TECNICOS.push(obj);
+  }
+  closeTecModal();
+  renderTecnicos();
+}
+
+function delTecnico(id){
+  const t = TECNICOS.find(x=>x.id===id);
+  if(!confirm(`Excluir "${t?.nome}"?`)) return;
+  TECNICOS = TECNICOS.filter(x=>x.id!==id);
+  renderTecnicos();
+}
+
+// ═══════════════════════════════════════════
+//  CLIMATIZAÇÃO & REFRIGERAÇÃO
+// ═══════════════════════════════════════════
+let CLIMATIZACAO = [
+  // Refrigeração
+  {id:'r1',loja:'201',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r2',loja:'202',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r3',loja:'205',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r4',loja:'209',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r5',loja:'215',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r6',loja:'216',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r7',loja:'217',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r8',loja:'219',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r9',loja:'223',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r10',loja:'226',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r11',loja:'227',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r12',loja:'229',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r13',loja:'231',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r14',loja:'232',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r15',loja:'236',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r16',loja:'237',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r17',loja:'239',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r18',loja:'242',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r19',loja:'244',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r20',loja:'247',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r21',loja:'248',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r22',loja:'250',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r23',loja:'251',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r24',loja:'256',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r25',loja:'258',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r26',loja:'259',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r27',loja:'260',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r28',loja:'262',tipo:'REFRIGERACAO',empresa:'MESQUITA REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r29',loja:'264',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  {id:'r30',loja:'281',tipo:'REFRIGERACAO',empresa:'PERFIL REFRIGERAÇÃO',contato:'',email:'',obs:''},
+  // Climatização
+  {id:'c1',loja:'202',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c2',loja:'204',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c3',loja:'206',tipo:'CLIMATIZACAO',empresa:'Grande Minas',contato:'',email:'',obs:''},
+  {id:'c4',loja:'209',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c5',loja:'211',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c6',loja:'219',tipo:'CLIMATIZACAO',empresa:'Light',contato:'',email:'',obs:''},
+  {id:'c7',loja:'220',tipo:'CLIMATIZACAO',empresa:'Grande Minas',contato:'',email:'',obs:''},
+  {id:'c8',loja:'230',tipo:'CLIMATIZACAO',empresa:'Grande Minas',contato:'',email:'',obs:''},
+  {id:'c9',loja:'231',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c10',loja:'232',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c11',loja:'234',tipo:'CLIMATIZACAO',empresa:'Grande Minas',contato:'',email:'',obs:''},
+  {id:'c12',loja:'235',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c13',loja:'241',tipo:'CLIMATIZACAO',empresa:'Grande Minas',contato:'',email:'',obs:''},
+  {id:'c14',loja:'250',tipo:'CLIMATIZACAO',empresa:'Light',contato:'',email:'',obs:''},
+  {id:'c15',loja:'251',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c16',loja:'252',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c17',loja:'253',tipo:'CLIMATIZACAO',empresa:'Grande Minas',contato:'',email:'',obs:''},
+  {id:'c18',loja:'255',tipo:'CLIMATIZACAO',empresa:'Grande Minas',contato:'',email:'',obs:''},
+  {id:'c19',loja:'257',tipo:'CLIMATIZACAO',empresa:'Grande Minas',contato:'',email:'',obs:''},
+  {id:'c20',loja:'259',tipo:'CLIMATIZACAO',empresa:'Light',contato:'',email:'',obs:''},
+  {id:'c21',loja:'260',tipo:'CLIMATIZACAO',empresa:'Light',contato:'',email:'',obs:''},
+  {id:'c22',loja:'261',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c23',loja:'262',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c24',loja:'263',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c25',loja:'267',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c26',loja:'271',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c27',loja:'272',tipo:'CLIMATIZACAO',empresa:'Light',contato:'',email:'',obs:''},
+  {id:'c28',loja:'273',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c29',loja:'274',tipo:'CLIMATIZACAO',empresa:'Light',contato:'',email:'',obs:''},
+  {id:'c30',loja:'277',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c31',loja:'278',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c32',loja:'279',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c33',loja:'280',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+  {id:'c34',loja:'281',tipo:'CLIMATIZACAO',empresa:'MA &R',contato:'',email:'',obs:''},
+];
+let climaNextId = 200;
+
+const CLIMA_TIPO = {
+  'CLIMATIZACAO':{label:'Climatização',bg:'#dbeafe',color:'#1e40af',icon:'🌬️'},
+  'REFRIGERACAO':{label:'Refrigeração',bg:'#e0f2fe',color:'#0369a1',icon:'🧊'},
+};
+
+function _renderClimaTable(tipo, tbodyId, searchId){
+  const q=(document.getElementById(searchId)?.value||'').toLowerCase();
+  const tbody=document.getElementById(tbodyId);
+  if(!tbody) return;
+  const filtered=CLIMATIZACAO.filter(c=>
+    c.tipo===tipo &&
+    (!q||c.loja.includes(q)||(c.empresa||'').toLowerCase().includes(q))
+  ).sort((a,b)=>String(a.loja).localeCompare(String(b.loja),undefined,{numeric:true}));
+  tbody.innerHTML=filtered.map(c=>{
+    const loja=LOJAS.find(l=>String(l.num)===String(c.loja));
+    return `<tr>
+      <td><b>${c.loja}</b>${loja?`<br><span style="font-size:.74rem;color:var(--sub);">${loja.nome}</span>`:''}</td>
+      <td><b>${c.empresa||'—'}</b></td>
+      <td style="font-size:.82rem;">${c.contato||'—'}${c.email?`<br><span style="font-size:.74rem;color:var(--sub);">${c.email}</span>`:''}</td>
+      <td style="font-size:.78rem;color:var(--sub);">${c.obs||'—'}</td>
+      <td>
+        <button class="action-btn btn-edit" onclick="requireLogin(()=>openClimaModal('${c.id}'))">✏️</button>
+        <button class="action-btn btn-del" onclick="requireLogin(()=>delClima('${c.id}'))">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function renderClimatizacao(){ _renderClimaTable('CLIMATIZACAO','climatizacao-tbody','clima-search'); }
+function renderRefrigeracao(){ _renderClimaTable('REFRIGERACAO','refrigeracao-tbody','refrig-search'); }
+
+let editingClimaId=null;
+function openClimaModal(id, defaultTipo){
+  editingClimaId=id;
+  document.getElementById('clima-modal-title').textContent=id?'Editar Prestador':'Adicionar Prestador';
+  if(id){
+    const c=CLIMATIZACAO.find(x=>x.id===id);
+    if(!c)return;
+    document.getElementById('cl-loja').value=c.loja||'';
+    document.getElementById('cl-tipo').value=c.tipo||'CLIMATIZACAO';
+    document.getElementById('cl-empresa').value=c.empresa||'';
+    document.getElementById('cl-contato').value=c.contato||'';
+    document.getElementById('cl-email').value=c.email||'';
+    document.getElementById('cl-obs').value=c.obs||'';
+  } else {
+    ['cl-loja','cl-empresa','cl-contato','cl-email','cl-obs'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('cl-tipo').value=defaultTipo||'CLIMATIZACAO';
+  }
+  document.getElementById('clima-modal-bg').classList.add('open');
+}
+function closeClimaModal(){document.getElementById('clima-modal-bg').classList.remove('open');}
+function saveClima(){
+  const loja=document.getElementById('cl-loja').value.trim();
+  const empresa=document.getElementById('cl-empresa').value.trim();
+  if(!loja||!empresa){alert('Informe a loja e a empresa.');return;}
+  const tipo=document.getElementById('cl-tipo').value;
+  const obj={
+    id:editingClimaId||(String(++climaNextId)),
+    loja,tipo,empresa,
+    contato:document.getElementById('cl-contato').value.trim(),
+    email:document.getElementById('cl-email').value.trim(),
+    obs:document.getElementById('cl-obs').value.trim(),
+  };
+  if(editingClimaId){const i=CLIMATIZACAO.findIndex(x=>x.id===editingClimaId);if(i>=0)CLIMATIZACAO[i]=obj;}
+  else CLIMATIZACAO.push(obj);
+  closeClimaModal();
+  if(tipo==='CLIMATIZACAO') renderClimatizacao(); else renderRefrigeracao();
+}
+function delClima(id){
+  const c=CLIMATIZACAO.find(x=>x.id===id);
+  if(!confirm(`Excluir prestador "${c?.empresa}" da loja ${c?.loja}?`))return;
+  const tipo=c?.tipo;
+  CLIMATIZACAO=CLIMATIZACAO.filter(x=>x.id!==id);
+  if(tipo==='CLIMATIZACAO') renderClimatizacao(); else renderRefrigeracao();
+}
+document.getElementById('clima-modal-bg').addEventListener('click',function(e){if(e.target===this)closeClimaModal();});
+
+// ═══════════════════════════════════════════
+//  RETROFIT CRUD
+// ═══════════════════════════════════════════
+let retrofitNextId=100;
+let editingRetrofitId=null;
+
+function openRetrofitModal(id){
+  editingRetrofitId=id;
+  document.getElementById('retrofit-modal-title').textContent=id?'Editar Retrofit':'Adicionar Retrofit';
+  if(id!=null){
+    const r=RETROFIT[id];
+    if(!r)return;
+    document.getElementById('rf-loja').value=r.loja||'';
+    document.getElementById('rf-montagem').value=r.montagem||'';
+    document.getElementById('rf-rm-merc').value=r.rm_merc||'';
+    document.getElementById('rf-rm-perec').value=r.rm_perec||'';
+    document.getElementById('rf-entrega').value=r.entrega||'';
+    document.getElementById('rf-inauguracao').value=r.inauguracao||'';
+    document.getElementById('rf-resp-tec').value=r.resp_tec||'';
+    document.getElementById('rf-resp-mont').value=r.resp_mont||'';
+  } else {
+    ['rf-loja','rf-montagem','rf-rm-merc','rf-rm-perec','rf-entrega','rf-inauguracao','rf-resp-tec','rf-resp-mont']
+      .forEach(i=>document.getElementById(i).value='');
+  }
+  document.getElementById('retrofit-modal-bg').classList.add('open');
+}
+function closeRetrofitModal(){document.getElementById('retrofit-modal-bg').classList.remove('open');}
+function saveRetrofit(){
+  const loja=document.getElementById('rf-loja').value.trim();
+  const inauguracao=document.getElementById('rf-inauguracao').value.trim();
+  if(!loja||!inauguracao){alert('Informe a loja e a data de inauguração.');return;}
+  const obj={loja,montagem:document.getElementById('rf-montagem').value.trim(),
+    rm_merc:document.getElementById('rf-rm-merc').value.trim(),
+    rm_perec:document.getElementById('rf-rm-perec').value.trim(),
+    entrega:document.getElementById('rf-entrega').value.trim(),
+    inauguracao,resp_tec:document.getElementById('rf-resp-tec').value.trim(),
+    resp_mont:document.getElementById('rf-resp-mont').value.trim()};
+  if(editingRetrofitId!=null)RETROFIT[editingRetrofitId]=obj;
+  else RETROFIT.push(obj);
+  closeRetrofitModal();renderRetrofit();
+}
+function delRetrofit(idx){
+  if(!confirm(`Excluir retrofit "${RETROFIT[idx]?.loja}"?`))return;
+  RETROFIT.splice(idx,1);renderRetrofit();
+}
+document.getElementById('retrofit-modal-bg').addEventListener('click',function(e){if(e.target===this)closeRetrofitModal();});
+
+// ═══════════════════════════════════════════
+//  EXPANSÃO CRUD
+// ═══════════════════════════════════════════
+let editingExpansaoId=null;
+function openExpansaoModal(id){
+  editingExpansaoId=id;
+  document.getElementById('expansao-modal-title').textContent=id!=null?'Editar Loja':'Adicionar Nova Loja';
+  if(id!=null){
+    const e=EXPANSAO[id];
+    if(!e)return;
+    document.getElementById('ex-loja').value=e.loja||'';
+    document.getElementById('ex-nome').value=e.nome||'';
+    document.getElementById('ex-cnpj').value=e.cnpj||'';
+    document.getElementById('ex-envio').value=e.envio||'';
+    document.getElementById('ex-revisao').value=e.revisao||'';
+    document.getElementById('ex-compra').value=e.compra||'';
+    document.getElementById('ex-inicio').value=e.inicio||'';
+    document.getElementById('ex-entrega').value=e.entrega||'';
+  } else {
+    ['ex-loja','ex-nome','ex-cnpj','ex-envio','ex-revisao','ex-compra','ex-inicio','ex-entrega']
+      .forEach(i=>document.getElementById(i).value='');
+  }
+  document.getElementById('expansao-modal-bg').classList.add('open');
+}
+function closeExpansaoModal(){document.getElementById('expansao-modal-bg').classList.remove('open');}
+function saveExpansao(){
+  const loja=document.getElementById('ex-loja').value.trim();
+  const nome=document.getElementById('ex-nome').value.trim();
+  const entrega=document.getElementById('ex-entrega').value.trim();
+  if(!loja||!nome||!entrega){alert('Informe nº da loja, nome e data de entrega.');return;}
+  const obj={loja,nome,cnpj:document.getElementById('ex-cnpj').value.trim(),
+    envio:document.getElementById('ex-envio').value.trim(),
+    revisao:document.getElementById('ex-revisao').value.trim(),
+    compra:document.getElementById('ex-compra').value.trim(),
+    inicio:document.getElementById('ex-inicio').value.trim(),entrega};
+  if(editingExpansaoId!=null)EXPANSAO[editingExpansaoId]=obj;
+  else EXPANSAO.push(obj);
+  closeExpansaoModal();renderExpansao();
+}
+function delExpansao(idx){
+  if(!confirm(`Excluir "${EXPANSAO[idx]?.nome}"?`))return;
+  EXPANSAO.splice(idx,1);renderExpansao();
+}
+document.getElementById('expansao-modal-bg').addEventListener('click',function(e){if(e.target===this)closeExpansaoModal();});
+
+// close tec modal on backdrop click
+document.getElementById('tec-modal-bg').addEventListener('click',function(e){
+  if(e.target===this) closeTecModal();
+});
+
+// ── INIT on load (no login required) ──
+window.addEventListener('load',()=>{
+  document.getElementById('main-tabs').style.display='flex';
+  document.getElementById('hd-login-btn').style.display='inline-block';
+  renderTable(); renderDash(); renderRetrofit(); renderExpansao(); renderTecnicos(); renderClimatizacao(); renderRefrigeracao();
+  // Init map after a short delay to ensure container has dimensions
+  setTimeout(()=>{ initMap(); },200);
+});
+</script>
+</body>
+</html>
